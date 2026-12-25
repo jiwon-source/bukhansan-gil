@@ -57,6 +57,9 @@ function renderBase() {
 const sx = x => (x - V.x) * V.k + vw / 2, sy = y => (y - V.y) * V.k + vh / 2;
 function draw() { if (!raf) raf = requestAnimationFrame(paint); }
 function strokeRoute(c, a, b, col, w, dash) { c.beginPath(); for (let i = a; i <= b; i++) { const x = sx(route.x[i]), y = sy(route.y[i]); i === a ? c.moveTo(x, y) : c.lineTo(x, y); } c.strokeStyle = col; c.lineWidth = w; c.setLineDash(dash || []); c.stroke(); c.setLineDash([]); }
+/* 완만 · 조금 가파름 · 가파름 (비교 페이지와 같은 색) */
+const LV = ['#2fa24a', '#f5b400', '#e0301e'];
+function strokeGrade(c, a, b, w, dash) { c.lineCap = dash ? 'butt' : 'round'; for (const g of route.grade) { const i = Math.max(a, g[0]), j = Math.min(b, g[1]); if (i >= j) continue; c.lineDashOffset = dash ? route.s[i] * V.k : 0; strokeRoute(c, i, j, LV[g[2]], w, dash); } c.lineDashOffset = 0; c.lineCap = 'round'; }
 function paint() {
   raf = 0; if (!vw) return; clampV();
   if (dirty || !B || (!moving && (B.k !== V.k || Math.abs(B.x - V.x) * V.k > vw * 0.3 || Math.abs(B.y - V.y) * V.k > vh * 0.3))) renderBase();
@@ -69,17 +72,22 @@ function paint() {
     if (x < -60 || y < -20 || x > vw + 60 || y > vh + 20) return; const fs = o.fs || 12; c.font = `${o.wt || 600} ${fs}px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif`;
     const tw = c.measureText(txt).width, b = [x - tw / 2 - 3, y - fs - 9, x + tw / 2 + 3, y - 4]; if (hit(b)) return false; boxes.push(b);
     c.textAlign = 'center'; c.lineWidth = 3.5; c.strokeStyle = '#fbfbf6e6'; c.strokeText(txt, x, y - 8); c.fillStyle = o.col || '#1d2b26'; c.fillText(txt, x, y - 8); return true; };
+  /* 걸어온 길. 왕복 코스를 내려갈 때는 남은 길의 색이 보이도록 아래에 깐다 */
+  const trail = () => { if (track.length > 1) { c.beginPath(); track.forEach((q, i) => { const x = sx(q[0]), y = sy(q[1]); i && !q[2] ? c.lineTo(x, y) : c.moveTo(x, y); }); c.strokeStyle = '#1769e0'; c.lineWidth = 3; c.stroke(); } };
+  const under = route && trk && trk.p != null && route.seg(trk.p) >= route.summit;
   if (route) {
-    if (ret) { const r1 = route; route = orig.route; strokeRoute(c, 0, route.n - 1, '#d9381e77', 3); route = r1; }
-    const RC = ret ? '#7a2fb0' : '#d9381e', n = route.n - 1; strokeRoute(c, 0, n, '#fff', 8);
-    strokeRoute(c, 0, n, RC, 4.5, route.c.off ? [14, 7] : null);
-    for (const u of [...route.unsure, ...route.unknown]) { strokeRoute(c, u[0], u[1], '#fff', 5); strokeRoute(c, u[0], u[1], RC, 4, [3, 8]); }
-    if (trk && trk.p != null) { const i = route.seg(trk.p); if (i > 0) strokeRoute(c, 0, i, '#8d9a93', 4.5); }
+    if (ret) { const r1 = route; route = orig.route; strokeRoute(c, 0, route.n - 1, '#5d6660aa', 3); route = r1; }
+    /* 테두리는 평소 짙은 색, 산행 중에 바꾼 길은 보라색. 지나온 길을 먼저 그려야 왕복 코스에서 남은 길이 덮이지 않는다 */
+    const n = route.n - 1, i0 = trk && trk.p != null ? route.seg(trk.p) : 0, est = route.c.off ? [11, 6] : null; strokeRoute(c, 0, n, '#fff', ret ? 11 : 9.5); strokeRoute(c, 0, n, ret ? '#7a2fb0' : '#1d2b26', ret ? 9 : 7.5);
+    if (i0 > 0) strokeRoute(c, 0, i0, '#a3aea8', 5);
+    if (under) { trail(); strokeRoute(c, i0, n, ret ? '#7a2fb0' : '#1d2b26', ret ? 9 : 7.5); }
+    if (est) strokeRoute(c, i0, n, '#fff', 5); strokeGrade(c, i0, n, 5, est);
+    for (const u of [...route.unsure, ...route.unknown]) { const a = Math.max(i0, u[0]); if (a >= u[1]) continue; strokeRoute(c, a, u[1], '#fff', 5); strokeGrade(c, a, u[1], 5, [4, 6]); }
     if (V.k > 0.08) { /* 진행 방향 화살표 */
       const gap = 90 / V.k; c.fillStyle = '#fff';
       for (let s = gap / 2; s < route.L; s += gap) { const i = route.seg(s), x = sx(route.at(route.x, s)), y = sy(route.at(route.y, s)); if (x < 0 || y < 0 || x > vw || y > vh) continue; const a = Math.max(0, i - 1), b = Math.min(n, i + 2); c.save(); c.translate(x, y); c.rotate(Math.atan2(route.y[b] - route.y[a], route.x[b] - route.x[a])); c.beginPath(); c.moveTo(4, 0); c.lineTo(-2.5, -3.2); c.lineTo(-2.5, 3.2); c.fill(); c.restore(); } }
   }
-  if (track.length > 1) { c.beginPath(); track.forEach((q, i) => { const x = sx(q[0]), y = sy(q[1]); i && !q[2] ? c.lineTo(x, y) : c.moveTo(x, y); }); c.strokeStyle = '#1769e0'; c.lineWidth = 3; c.stroke(); }
+  if (!under) trail();
   if (route) {
     const seen = new Set();
     const dot = (p, col, rad) => { const x = sx(route.x[p.i]), y = sy(route.y[p.i]); c.beginPath(); c.arc(x, y, rad, 0, 7); c.fillStyle = col; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(); return [x, y]; };
@@ -87,16 +95,16 @@ function paint() {
     let q = dot({ i: 0 }, '#17694a', 7); label(ret ? route.pts[0].name : same ? '출발·도착' : '출발', q[0], q[1], { col: '#17694a', wt: 800, fs: 13 });
     if (!same) { q = dot({ i: route.n - 1 }, '#1d2b26', 7); label(ret ? '출발점' : '도착', q[0], q[1], { wt: 800, fs: 13 }); }
     for (const p of [...route.pts].sort((a, b) => (b.k === 'k') - (a.k === 'k'))) { if (p.i < 3 || p.i > route.n - 4 || seen.has(p.name)) continue; seen.add(p.name); const x = sx(route.x[p.i]), y = sy(route.y[p.i]);
-      if (p.k === 'k') { c.beginPath(); c.moveTo(x, y - 7); c.lineTo(x + 7, y + 5); c.lineTo(x - 7, y + 5); c.closePath(); c.fillStyle = '#1d2b26'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#fff'; c.stroke(); } else dot(p, '#d9381e', 4);
+      if (p.k === 'k') { c.beginPath(); c.moveTo(x, y - 7); c.lineTo(x + 7, y + 5); c.lineTo(x - 7, y + 5); c.closePath(); c.fillStyle = '#1d2b26'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#fff'; c.stroke(); } else dot(p, '#1d2b26', 4);
       if (p.k === 'k' || V.k > 0.07) label(p.name, x, y, { fs: p.k === 'k' ? 14 : 12.5, wt: 700 }); }
     if (V.k > 0.16) for (const s of route.c.S) { const g = { TOILET: ['화장실', '#3d5a80'], SPRING: ['약수', '#1769a0'], SHELTER: ['대피소', '#17694a'] }[s[1]]; if (!g) continue; const x = sx(X(s[3])), y = sy(Y(s[2])); c.beginPath(); c.arc(x, y, 3.5, 0, 7); c.fillStyle = g[1]; c.fill(); label(g[0], x, y, { fs: 11, col: g[1] }); }
   }
   if (V.k > 0.06) for (const l of D.lab) { const x = sx(X(l[2])), y = sy(Y(l[1])); if (label(/^[A-Z]/.test(l[0]) ? '문필봉' : l[0] + (l[3] && V.k > 0.14 ? ` ${l[3]}` : ''), x, y, { fs: 11.5, col: '#4b4030' })) { c.beginPath(); c.moveTo(x, y - 4); c.lineTo(x + 4, y + 3); c.lineTo(x - 4, y + 3); c.fillStyle = '#4b4030'; c.fill(); } }
   if (trk && route.turns && trk.joined && !trk.done && V.k > 0.12) { /* 가까운 갈림길의 가지 말 길 */
-    for (const T of route.turns.filter(q => q.e > trk.p - 15 && q.s < trk.p + 500).slice(0, 3)) for (const w of T.wrong) { const x = sx(w.x), y = sy(w.y); c.beginPath(); c.arc(x, y, 8, 0, 7); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = '#b3210f'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x - 4, y - 4); c.lineTo(x + 4, y + 4); c.moveTo(x + 4, y - 4); c.lineTo(x - 4, y + 4); c.stroke(); } }
+    for (const T of route.turns.filter(q => q.e > trk.p - 15 && q.s < trk.p + 500).slice(0, 3)) for (const w of T.wrong) { const x = sx(w.x), y = sy(w.y); c.beginPath(); c.arc(x, y, 8, 0, 7); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = '#b3210f'; c.lineWidth = 2; c.stroke(); c.lineWidth = 2.6; c.beginPath(); c.moveTo(x - 4, y - 4); c.lineTo(x + 4, y + 4); c.moveTo(x + 4, y - 4); c.lineTo(x - 4, y + 4); c.stroke(); } }
   if (me) {
     const x = sx(me.x), y = sy(me.y), ra = me.acc * V.k;
-    if (trk && trk.off && trk.near) { c.beginPath(); c.moveTo(x, y); c.lineTo(sx(route.at(route.x, trk.near.s)), sy(route.at(route.y, trk.near.s))); c.strokeStyle = '#b3210f'; c.lineWidth = 3; c.setLineDash([6, 6]); c.stroke(); c.setLineDash([]); }
+    if (trk && trk.off && trk.near) { c.beginPath(); c.moveTo(x, y); c.lineTo(sx(route.at(route.x, trk.near.s)), sy(route.at(route.y, trk.near.s))); c.strokeStyle = '#fff'; c.lineWidth = 6; c.stroke(); c.strokeStyle = '#1769e0'; c.lineWidth = 3; c.setLineDash([6, 6]); c.stroke(); c.setLineDash([]); }
     if (ra > 10) { c.beginPath(); c.arc(x, y, ra, 0, 7); c.fillStyle = '#1769e022'; c.fill(); c.lineWidth = 1; c.strokeStyle = '#1769e066'; c.stroke(); }
     if (head != null) { c.save(); c.translate(x, y); c.rotate(head * Math.PI / 180); const g = c.createRadialGradient(0, 0, 6, 0, 0, 46); g.addColorStop(0, '#1769e0b0'); g.addColorStop(1, '#1769e000'); c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 46, -2.0, -1.14); c.fill(); c.restore(); }
     c.beginPath(); c.arc(x, y, 9, 0, 7); c.fillStyle = Date.now() - me.at > 30e3 && !sim ? '#7d8a94' : '#1769e0'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke();
@@ -193,7 +201,7 @@ function profile() {
   const lo = Math.min(...route.es), hi = Math.max(...route.es), top = 17, px = s => 7 + s / route.L * (w - 14), py = v => h - 3 - (v - lo) / Math.max(60, hi - lo) * (h - top - 5);
   const area = (a, b, col) => { c.beginPath(); c.moveTo(px(a), h); for (let i = 0; i <= 160; i++) { const s = a + (b - a) * i / 160; c.lineTo(px(s), py(route.at(route.es, s))); } c.lineTo(px(b), h); c.fillStyle = col; c.fill(); };
   area(0, route.L, '#cbd6c0'); const p = trk && trk.joined ? trk.p : null; if (p > 0) area(0, p, '#8fa593');
-  for (const d of route.steep) { c.beginPath(); for (let i = d.a; i <= d.b; i++) c.lineTo(px(route.s[i]), py(route.es[i])); c.strokeStyle = '#d9381e'; c.lineWidth = 2.5; c.stroke(); }
+  for (const d of route.grade) { c.beginPath(); for (let i = d[0]; i <= d[1]; i++) c.lineTo(px(route.s[i]), py(route.es[i])); c.strokeStyle = LV[d[2]]; c.lineWidth = 3; c.stroke(); }
   c.font = '600 11px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif'; const im = route.es.indexOf(hi), pk = route.pts.find(v => v.k === 'k' && Math.abs(v.i - im) < 12)?.name, kn = pk && D.lab.find(l => l[4] === 'p' && (l[0] === pk || l[0] === `북한산(${pk})`)), tx = `${pk || '최고'} ${kn ? kn[3] : Math.round(Math.max(...route.ele))}m`, tw = c.measureText(tx).width;
   c.fillStyle = '#1d2b26'; c.textAlign = 'left'; c.fillText(tx, Math.max(4, Math.min(w - tw - 4, px(route.s[im]) - tw / 2)), 11);
   if (p != null) { c.beginPath(); c.arc(px(p), py(route.at(route.es, p)), 6, 0, 7); c.fillStyle = '#1769e0'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#fff'; c.stroke(); }
@@ -330,7 +338,7 @@ function applyRoute(r, t) { route = r; trk = t; guide(); stat.p = null; $('cname
 function startBack(c) {
   const bp = basePace(); if (ret) { const e = part(trk); stat.ex = [stat.ex[0] + e[0], stat.ex[1] + e[1]]; } else orig = { route, trk };
   ret = c; { const r = new Route(c, D, false, D.K); applyRoute(r, new Tracker(r, { base: bp })); } duskSeen = 0; dusk = 0;
-  trk.fix(me.x, me.y, me.acc, now()); $('shb').hidden = true; toast('보라색 길을 따라가세요'); save(); ui(); profile(); draw();
+  trk.fix(me.x, me.y, me.acc, now()); $('shb').hidden = true; toast('보라색 테두리 길을 따라가세요'); save(); ui(); profile(); draw();
 }
 function resumeCourse() {
   const e = part(trk); stat.ex = [stat.ex[0] + e[0], stat.ex[1] + e[1]]; const o = orig.trk, away = now() - o.tm; ret = null; const r = orig.route; orig = null;

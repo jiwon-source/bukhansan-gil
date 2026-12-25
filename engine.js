@@ -29,6 +29,10 @@ const Engine = (() => {
       this.unsure = c.u.map(d => [Math.min(m(d[0]), m(d[1])), Math.max(m(d[0]), m(d[1]))]);
       this.unknown = (c.v || []).map(d => [Math.min(m(d[0]), m(d[1])), Math.max(m(d[0]), m(d[1]))]);
       this.summit = m(c.summit);
+      /* 난이도 색 0 완만 · 1 조금 가파름(10% 이상) · 2 가파름(20% 이상). 비교 페이지와 같은 기준: 점마다 앞뒤 약 30m의 높이 차 ÷ 거리, 선분은 양 끝 중 가파른 쪽 */
+      const e0 = c.ele, d = [0], g = []; for (let i = 1; i < n; i++) d.push(d[i - 1] + Math.hypot(this.x[m(i)] - this.x[m(i - 1)], this.y[m(i)] - this.y[m(i - 1)]));
+      for (let i = 0, a = 0, b = 0; i < n; i++) { while (d[i] - d[a] > 30 && a < i) a++; while (b < last && d[b] - d[i] < 30) b++; g[m(i)] = Math.abs(e0[b] - e0[a]) / Math.max(1, d[b] - d[a]) * 100; }
+      this.grade = []; for (let i = 0; i < last; i++) { const q = Math.max(g[i], g[i + 1]), k = q >= 20 ? 2 : q >= 10 ? 1 : 0, l = this.grade[this.grade.length - 1]; if (l && l[2] === k) l[1] = i + 1; else this.grade.push([i, i + 1, k]); }
     }
     seg(s) { let a = 0, b = this.n - 2; while (a < b) { const m = (a + b + 1) >> 1; this.s[m] <= s ? a = m : b = m - 1; } return a; }
     at(arr, s) { s = Math.max(0, Math.min(this.L, s)); const i = this.seg(s), w = this.s[i + 1] - this.s[i]; return arr[i] + (arr[i + 1] - arr[i]) * (w ? (s - this.s[i]) / w : 0); }
