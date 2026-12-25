@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#f3f4ec">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="북한산 길">
+<title>북한산 길</title>
+<meta name="claude:search" content="북한산 등산 코스 32개를 지도에서 고르고 시험 걷기로 남은 거리, 남은 시간, 도착 예상, 코스 이탈 알림을 미리 보는 페이지. 등고선 지도와 고도 그래프, 국가지점번호가 있는 등산 내비게이션 앱 미리보기.">
+<!--head-->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<!--/head-->
+<style>
+:root{--ink:#1d2b26;--sub:#5b6a63;--paper:#fbfbf6;--line:#dcdfd3;--route:#d9381e;--me:#1769e0;--go:#17694a;--warn:#b3210f;--amber:#f2b01e;color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#e4e8da;color:var(--ink);font:16px/1.45 -apple-system,"Apple SD Gothic Neo",Pretendard,"Noto Sans KR",sans-serif;word-break:keep-all;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--me);outline-offset:2px}
+[hidden]{display:none!important}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#mapbox{position:relative;flex:1;min-height:0;overflow:hidden}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#top{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 12px 0;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+#top>*{pointer-events:auto}
+#pick{display:flex;align-items:center;gap:10px;text-align:left;background:var(--paper);border-radius:14px;padding:10px 14px;min-height:52px;box-shadow:0 1px 6px #1d2b2633}
+#pick b{flex:1;min-width:0;font-weight:700;font-size:16px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#pick span{color:var(--go);font-weight:700;font-size:14px;flex:none}
+#gps{align-self:flex-start;background:var(--ink);color:#fff;border-radius:99px;padding:4px 12px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+#gps.bad{background:#8a5a00}
+#banner{background:var(--warn);color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 2px 10px #0004}
+#banner svg{width:38px;height:38px;flex:none}
+#banner b{display:block;font-size:18px;line-height:1.3}#banner span{font-size:14px}
+#side{position:absolute;right:12px;bottom:14px;display:flex;flex-direction:column;gap:10px}
+#side button{width:50px;height:50px;border-radius:14px;background:var(--paper);box-shadow:0 1px 6px #1d2b2633;display:grid;place-items:center}
+#side button.on{background:var(--me);color:#fff}
+#side svg{width:24px;height:24px}
+#banner button{margin-top:8px;background:#fff;color:var(--warn);font-weight:700;border-radius:10px;min-height:44px;padding:4px 14px}
+.opt{display:block;width:100%;text-align:left;background:#eef1e7;border-radius:14px;padding:13px 14px;margin:10px 0}.opt b{display:block;font-size:18px}.opt span{display:block;font-size:15px;margin-top:2px;font-variant-numeric:tabular-nums}.opt em{display:block;font-style:normal;font-size:14px;color:var(--warn);font-weight:600;margin-top:4px}.opt i{font-style:normal;font-size:13px;background:var(--go);color:#fff;border-radius:99px;padding:2px 9px;margin-left:6px;vertical-align:2px}
+#turn{background:var(--go);color:#fff;border-radius:14px;padding:10px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 2px 10px #0004}#turn svg{width:44px;height:44px;flex:none}#turn b{display:block;font-size:19px;line-height:1.3}#turn span{display:block;font-size:14.5px;line-height:1.35}#turn.soft{background:var(--paper);color:var(--ink)}
+#dusk{background:#ffd873;color:var(--ink);border-radius:14px;padding:11px 14px;box-shadow:0 2px 10px #0004;display:flex;gap:10px;align-items:center}
+#dusk div{flex:1}#dusk b{display:block;font-size:17px;line-height:1.3}#dusk span{font-size:14px;line-height:1.35;display:block}#dusk button{min-width:52px;min-height:44px;font-weight:700}
+#msg{white-space:pre-wrap;background:#eef1e7;border-radius:13px;padding:12px 14px;font-size:15px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 8px}.sum small{display:block;color:var(--sub);font-size:13px;font-weight:600}.sum b{font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}.sum i{font-style:normal;font-size:.62em}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px 8px}
+#side .sos{background:var(--warn);color:#fff;font-weight:800;font-size:14px}
+#credit{position:absolute;left:8px;bottom:4px;font-size:10px;color:#414f47;background:#fbfbf6b0;padding:0 5px;border-radius:4px}
+#credit a{color:inherit}
+#scale{position:absolute;left:12px;bottom:24px;font-size:11px;font-weight:600;border-bottom:2px solid var(--ink);text-align:center;text-shadow:0 0 3px #fff,0 0 3px #fff}
+#panel{background:var(--paper);padding:14px 16px calc(env(safe-area-inset-bottom) + 12px);position:relative}
+.nums{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:8px}
+.nums div{min-width:0}.nums small{display:block;color:var(--sub);font-size:13px;font-weight:600}
+.nums b{font-size:clamp(24px,7.4vw,32px);line-height:1.15;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.nums i{font-style:normal;font-size:.56em;letter-spacing:0;margin-left:1px}
+#next{margin-top:10px;font-size:16px;font-weight:600}
+#next span{color:var(--sub);font-weight:500;white-space:nowrap}
+#note{font-size:13.5px;color:var(--sub);margin-top:2px}#note .w{color:var(--warn);font-weight:700}
+#prof{width:100%;height:58px;display:block;margin-top:8px}
+.row{display:flex;gap:8px;margin-top:10px}
+.btn{flex:1;min-height:50px;border-radius:13px;background:#e8ece0;font-weight:700;padding:6px 10px;line-height:1.25}
+.btn.go{background:var(--go);color:#fff;flex:1.7;font-size:18px}.btn.on{background:var(--ink);color:#fff}
+.btn.sw{background:#fff3d2}
+.sheet{position:fixed;inset:0;background:#14201b80;z-index:5;display:flex;align-items:flex-end;justify-content:center}
+.sheet>div{background:var(--paper);width:100%;max-width:640px;max-height:88%;overflow:auto;border-radius:20px 20px 0 0;padding:0 16px calc(env(safe-area-inset-bottom) + 20px);-webkit-overflow-scrolling:touch}
+.sheet header{position:sticky;top:0;background:var(--paper);display:flex;justify-content:space-between;align-items:center;padding:14px 0 10px;z-index:1}
+.sheet h2{margin:0;font-size:20px}.sheet h3{font-size:14px;color:var(--go);margin:18px 0 2px}
+.x{min-width:48px;min-height:44px;font-weight:700;color:var(--go);text-align:right}
+.c{display:block;width:100%;text-align:left;padding:11px 0;border-bottom:1px solid var(--line)}
+.c b{display:block;font-size:16px;line-height:1.35}.c span{font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums}
+.c.on b{color:var(--route)}
+.kv{padding:12px 0;border-bottom:1px solid var(--line)}.kv small{display:block;color:var(--sub);font-size:13px;font-weight:600}.kv b{font-size:21px;font-variant-numeric:tabular-nums;user-select:text;-webkit-user-select:text}
+.call{display:block;text-align:center;background:var(--warn);color:#fff;text-decoration:none;font-weight:800;font-size:19px;border-radius:14px;padding:14px;margin:6px 0}
+.call.s{background:#e8ece0;color:var(--ink);font-size:16px;padding:12px}
+.sheet p,.sheet li{font-size:15px;margin:8px 0}.sheet ul{padding-left:20px;margin:6px 0}
+#lock{position:fixed;inset:0;z-index:9;background:#e4e8da;display:grid;place-items:center;padding:24px}
+#lock form{width:100%;max-width:340px}#lock h1{font-size:28px;margin:0 0 6px}#lock p{margin:0 0 18px;color:var(--sub)}
+#lock input{width:100%;font:inherit;font-size:22px;letter-spacing:.06em;padding:13px 14px;border-radius:13px;border:2px solid var(--ink);background:#fff;color:var(--ink);font-variant-numeric:tabular-nums}
+#lock button{width:100%;margin-top:12px;min-height:54px}
+#lerr{color:var(--warn);font-weight:600;min-height:1.5em;margin-top:10px}
+#toast{position:absolute;left:12px;right:76px;bottom:44px;background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px;font-size:15px;font-weight:600;transition:opacity .25s;pointer-events:none}
+#toast{max-width:420px}#toast.off{opacity:0}
+@media (min-width:820px) and (orientation:landscape),(max-height:480px){#app{flex-direction:row-reverse}#panel{width:380px;overflow:auto;padding-top:calc(env(safe-area-inset-top) + 18px)}#prof{height:90px}.btn{min-height:46px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="mapbox">
+    <canvas id="map" aria-label="북한산 등산 지도"></canvas>
+    <div id="top">
+      <button id="pick"><b id="cname">코스 고르기</b><span>바꾸기</span></button>
+      <div id="banner" role="alert" hidden><svg viewBox="0 0 40 40" id="barrow"><circle cx="20" cy="20" r="19" fill="#fff"/><path d="M20 6l9 23-9-6-9 6z" fill="#b3210f"/></svg><div><b id="btxt"></b><span id="bsub"></span><button id="bret2">돌아가는 길 보기</button></div></div>
+      <div id="turn" hidden><svg viewBox="0 0 48 48" id="ta" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></svg><div><b id="tt"></b><span id="ts"></span></div></div>
+      <div id="dusk" role="alert" hidden><div><b id="dt"></b><span id="ds"></span></div><button id="dx">확인</button></div>
+      <div id="gps" hidden></div>
+    </div>
+    <div id="scale"></div>
+    <div id="credit">길 자료 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · 산림청 · NASA SRTM</div>
+    <div id="toast" class="off" role="status"></div>
+    <div id="side">
+      <button class="sos" id="bsos" aria-label="긴급 신고와 현재 위치 번호">SOS</button>
+      <button id="blog" aria-label="산행 기록"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
+      <button id="bsend" aria-label="내 위치 보내기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></svg></button>
+      <button id="bfit" aria-label="코스 전체 보기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button id="bme" aria-label="내 위치 따라가기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+    </div>
+  </div>
+  <div id="panel">
+    <div class="nums"><div><small id="l1"></small><b id="n1"></b></div><div><small id="l2"></small><b id="n2"></b></div><div><small id="l3"></small><b id="n3"></b></div></div>
+    <div id="next"></div><div id="note"></div>
+    <canvas id="prof" aria-label="고도 그래프"></canvas>
+    <div class="row" id="r0"><button class="btn go" id="bgo">출발</button><button class="btn" id="brev">반대로</button><button class="btn" id="bsim">시험 걷기</button></div>
+    <div class="row" id="r1" hidden><button class="btn sw" id="bswap" hidden></button><button class="btn" id="bret">돌아가기</button><button class="btn" id="bwake">화면 켜 두기</button><button class="btn" id="bend">끝내기</button></div>
+  </div>
+</div>
+<div class="sheet" id="shc" hidden><div role="dialog" aria-label="코스 고르기"><header><h2>코스 고르기</h2><button class="x" data-x>닫기</button></header><div id="clist"></div>
+  <h3>알아 두기</h3><ul><li>점선으로 그린 코스는 위치가 추정이에요. 실제 길과 다를 수 있으니 현장 표지판을 먼저 따르세요.</li><li>예상 시간은 겨울 산행 기준 계산값이에요. 15분쯤 걸으면 쉬는 시간까지 포함한 내 속도에 맞춰 바뀌어요.</li><li>화면이 꺼지면 위치 확인, 길 기록, 이탈 알림과 하산 경고가 모두 멈춰요. 다시 켜면 이어지고, 빠진 거리는 코스 길이로 채워요.</li><li>갈림길 300m 앞부터 갈 방향이 나오고, 헷갈리기 쉬운 곳은 60m 앞에서 소리로 알려요. 지도의 빨간 × 표시는 가지 말아야 할 길이에요. 오픈스트리트맵에 없는 샛길은 안내하지 못해요.</li><li>코스를 벗어나면 「돌아가기」에서 출발점까지 온 길을 되짚거나 다른 등산로로 가는 길을 고를 수 있어요. 보라색 점선은 이 앱의 코스에 없는 산길이에요.</li><li>산행 기록은 이 기기에만 저장돼요. 앱을 지우면 기록도 사라지니 중요한 산행은 GPX 파일로 내보내 두세요.</li><li>국립공원의 통제와 입산 시간은 이 앱에 안 나와요. 출발 전에 공단 안내를 확인하세요.</li><li>길 찾기는 YAMAP 같은 전문 앱을 주로 쓰고, 이 앱은 보조로 쓰세요.</li></ul><p id="offst"></p></div></div>
+<div class="sheet" id="shs" hidden><div role="dialog" aria-label="긴급 신고"><header><h2>긴급 신고</h2><button class="x" data-x>닫기</button></header>
+  <a class="call" href="tel:119">119에 전화</a><div id="sosb"></div><div id="phones"></div></div></div>
+<div class="sheet" id="shl" hidden><div role="dialog" aria-label="산행 기록"><header><h2 id="lt">산행 기록</h2><button class="x" data-x>닫기</button></header><div id="lb"></div></div></div>
+<div class="sheet" id="shw" hidden><div role="dialog" aria-label="내 위치 보내기"><header><h2>내 위치 보내기</h2><button class="x" data-x>닫기</button></header><p id="wp">아래 글을 보내요. 받는 사람은 다음 화면에서 골라요.</p><div id="msg"></div><div class="row"><button class="btn go" id="wshare">카톡·문자로 보내기</button><button class="btn" id="wcopy">글 복사</button></div><p id="wn"></p></div></div>
+<div class="sheet" id="shb" hidden><div role="dialog" aria-label="돌아가기"><header><h2>출발점으로 돌아가기</h2><button class="x" data-x>닫기</button></header><div id="blist"></div><p>통제나 공사 여부는 앱이 몰라요. 표지판이나 출입 금지 줄이 있으면 들어가지 말고 온 길로 돌아가세요.</p></div></div>
+<div class="sheet" id="shm" hidden><div role="dialog" aria-label="시험 걷기"><header><h2>시험 걷기</h2><button class="x" data-x>닫기</button></header><p>가상 위치로 코스를 걸어요. 중간에 일부러 코스를 벗어나 봐요.</p><div class="row"><button class="btn" id="m1">오전 9시 출발</button><button class="btn" id="m2">늦게 출발해서 하산 경고 보기</button></div></div></div>
+<div class="sheet" id="shq" hidden><div role="dialog"><header><h2 id="qt"></h2></header><p id="qp"></p><div class="row"><button class="btn" id="qn">취소</button><button class="btn go" id="qy"></button></div></div></div>
+<div id="lock" hidden><form id="lf"><h1>북한산 길</h1><p>이 기기에서 처음 한 번만 비밀번호를 넣어요.</p><input id="lp" type="text" inputmode="numeric" autocomplete="off" aria-label="비밀번호" placeholder="숫자 12자리"><button class="btn go">열기</button><div id="lerr" role="alert"></div></form></div>
+<!--js-->
+<script src="engine.js"></script>
+<script src="app.js"></script>
+<!--/js-->
+</body>
+</html>
