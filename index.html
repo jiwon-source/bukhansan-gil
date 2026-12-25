@@ -89,11 +89,19 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--me);outline-off
 /* 지도 칸이 낮을 때(브라우저 주소창이 있거나 화면이 작은 아이폰) */
 .short #side{display:grid;grid-template-columns:44px 44px;gap:8px;right:8px;bottom:10px;direction:rtl}.short #side button{width:44px;height:44px;border-radius:12px}
 .short #top{gap:6px;padding-top:calc(env(safe-area-inset-top) + 6px);padding-left:8px;padding-right:8px}.short #pick{min-height:44px;padding:6px 12px}.short #pick b{font-size:14.5px;-webkit-line-clamp:1}.short.going #pick{display:none}
-.short #turn{padding:7px 12px}.short #turn svg{width:36px;height:36px}.short #turn b{font-size:17px}.short #turn span{font-size:13.5px}.short #banner{padding:8px 12px}.short #banner svg{width:30px;height:30px}.short #banner b{font-size:16px}.short #banner button{display:none}.short #dusk{padding:7px 12px}.short #dusk b{font-size:15.5px}
+.short #turn{padding:7px 12px}.short #turn svg{width:36px;height:36px}.short #turn b{font-size:17px}.short #turn span{font-size:13.5px}.short #banner{padding:8px 12px}.short #banner svg{width:30px;height:30px}.short #banner b{font-size:16px}.short:not(.fold) #banner button{display:none}.short #dusk{padding:7px 12px}.short #dusk b{font-size:15.5px}
 .short #toast{right:112px;font-size:14px;padding:8px 12px}
 .short #panel{padding:9px 14px calc(env(safe-area-inset-bottom) + 8px)}.short #next{margin-top:5px;font-size:15px}.short #note{font-size:13px;line-height:1.35}.short #prof{height:40px;margin-top:4px}.short .row{margin-top:7px}.short .btn{min-height:44px}
+/* 정보 칸을 접어 지도를 넓게 */
+#fold{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;min-height:32px;margin:-10px 0 2px;color:var(--go);font-size:14px;font-weight:700}.fold #fold svg{transform:rotate(180deg)}.short #fold{margin-top:-6px;min-height:30px}
+#mini{display:none}
+.fold #next,.fold #note,.fold #prof,.fold .row{display:none}.fold #panel{padding:2px 14px calc(env(safe-area-inset-bottom) + 4px)}.fold #fold{margin:0}
+.fold .nums b{font-size:21px}.fold .nums small{font-size:12px;line-height:1.3}
+.fold:not(.going) #panel{display:grid;grid-template-columns:1fr auto;column-gap:12px;align-items:center}.fold:not(.going) #fold,.fold #est{grid-column:1/-1}.fold:not(.going) .nums{grid-template-columns:auto auto auto;gap:8px;order:1}.fold:not(.going) .nums b{font-size:18px}.fold:not(.going) #mini{display:block;order:2}.fold #mini .btn{min-height:46px;padding:6px 18px}
+#est{display:none}.fold:not(.going) #est:not(:empty){display:block;order:3;color:var(--warn);font-size:12.5px;font-weight:700;line-height:1.35;margin-top:4px}
+.fold.short #side{display:flex;flex-direction:column;direction:ltr;gap:8px}.fold.short #toast{right:64px}
 @media (max-width:350px){.nums{gap:6px}.nums b{font-size:23px}.btn{padding:6px 6px;font-size:15px}.btn.go{font-size:17px}}
-@media (min-width:820px) and (orientation:landscape),(max-height:480px){#app{flex-direction:row-reverse}#panel{width:380px;overflow:auto;padding-top:calc(env(safe-area-inset-top) + 18px)}#prof{height:90px}.btn{min-height:46px}}
+@media (min-width:820px) and (orientation:landscape),(max-height:480px){#app{flex-direction:row-reverse}#panel{width:380px;overflow:auto;padding-top:calc(env(safe-area-inset-top) + 18px)}#prof{height:90px}.btn{min-height:46px}#fold{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -122,15 +130,17 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--me);outline-off
     </div>
   </div>
   <div id="panel">
+    <button id="fold"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg><span></span></button>
+    <div id="mini"><button class="btn go" id="bgo2">출발</button></div>
     <div class="nums"><div><small id="l1"></small><b id="n1"></b></div><div><small id="l2"></small><b id="n2"></b></div><div><small id="l3"></small><b id="n3"></b></div></div>
-    <div id="next"></div><div id="note"></div>
+    <div id="est"></div><div id="next"></div><div id="note"></div>
     <canvas id="prof" aria-label="고도 그래프"></canvas>
     <div class="row" id="r0"><button class="btn go" id="bgo">출발</button><button class="btn" id="brev">반대로</button><button class="btn" id="bsim">시험 걷기</button></div>
     <div class="row" id="r1" hidden><button class="btn sw" id="bswap" hidden></button><button class="btn" id="bret">길 바꾸기</button><button class="btn" id="bwake">화면 켜 두기</button><button class="btn" id="bend">끝내기</button></div>
   </div>
 </div>
 <div class="sheet" id="shc" hidden><div role="dialog" aria-label="코스 고르기"><header><h2>코스 고르기</h2><button class="x" data-x>닫기</button></header><a class="btn lk" id="bcmp" target="_blank" rel="noopener"><span>코스 비교·3D 지도 보기</span><small>인터넷이 있어야 열려요</small></a><div id="clist"></div>
-  <h3>알아 두기</h3><ul><li>코스 색은 경사예요. 초록은 완만(10% 미만), 노랑은 조금 가파름(10~20%), 빨강은 가파름(20% 이상)이에요. 바위나 얼음처럼 경사로 알 수 없는 어려움은 색에 안 나와요. 지나온 길은 회색이고, 산행 중에 바꾼 길은 보라색 테두리예요.</li><li>점선으로 그린 코스는 위치가 추정이에요. 실제 길과 다를 수 있으니 현장 표지판을 먼저 따르세요.</li><li>예상 시간은 겨울 산행 기준 계산값이에요. 15분쯤 걸으면 쉬는 시간까지 포함한 내 속도에 맞춰 바뀌어요.</li><li>화면이 꺼지면 위치 확인, 길 기록, 이탈 알림과 하산 경고가 모두 멈춰요. 다시 켜면 이어지고, 빠진 거리는 코스 길이로 채워요.</li><li>갈림길 300m 앞부터 갈 방향이 나오고, 헷갈리기 쉬운 곳은 60m 앞에서 소리로 알려요. 지도의 빨간 × 표시는 가지 말아야 할 길이에요. 오픈스트리트맵에 없는 샛길은 안내하지 못해요.</li><li>산행 중에 「길 바꾸기」를 누르면 출발점으로 돌아가거나, 다른 봉우리에 들렀다가 출발점까지 돌아오는 길을 고를 수 있어요. 보라색 점선은 이 앱의 코스에 없는 산길이에요.</li><li>산행 기록은 이 기기에만 저장돼요. 앱을 지우면 기록도 사라지니 중요한 산행은 GPX 파일로 내보내 두세요.</li><li>국립공원의 통제와 입산 시간은 이 앱에 안 나와요. 출발 전에 공단 안내를 확인하세요.</li><li>길 찾기는 YAMAP 같은 전문 앱을 주로 쓰고, 이 앱은 보조로 쓰세요.</li></ul><p id="offst"></p></div></div>
+  <h3>알아 두기</h3><ul><li>화면 아래 「펼치기」를 누르면 고도 그래프와 길 바꾸기, 끝내기 같은 버튼이 나와요. 「지도 넓게」를 누르면 다시 접혀요.</li><li>코스 색은 경사예요. 초록은 완만(10% 미만), 노랑은 조금 가파름(10~20%), 빨강은 가파름(20% 이상)이에요. 바위나 얼음처럼 경사로 알 수 없는 어려움은 색에 안 나와요. 지나온 길은 회색이고, 산행 중에 바꾼 길은 보라색 테두리예요.</li><li>점선으로 그린 코스는 위치가 추정이에요. 실제 길과 다를 수 있으니 현장 표지판을 먼저 따르세요.</li><li>예상 시간은 겨울 산행 기준 계산값이에요. 15분쯤 걸으면 쉬는 시간까지 포함한 내 속도에 맞춰 바뀌어요.</li><li>화면이 꺼지면 위치 확인, 길 기록, 이탈 알림과 하산 경고가 모두 멈춰요. 다시 켜면 이어지고, 빠진 거리는 코스 길이로 채워요.</li><li>갈림길 300m 앞부터 갈 방향이 나오고, 헷갈리기 쉬운 곳은 60m 앞에서 소리로 알려요. 지도의 빨간 × 표시는 가지 말아야 할 길이에요. 오픈스트리트맵에 없는 샛길은 안내하지 못해요.</li><li>산행 중에 「길 바꾸기」를 누르면 출발점으로 돌아가거나, 다른 봉우리에 들렀다가 출발점까지 돌아오는 길을 고를 수 있어요. 보라색 점선은 이 앱의 코스에 없는 산길이에요.</li><li>산행 기록은 이 기기에만 저장돼요. 앱을 지우면 기록도 사라지니 중요한 산행은 GPX 파일로 내보내 두세요.</li><li>국립공원의 통제와 입산 시간은 이 앱에 안 나와요. 출발 전에 공단 안내를 확인하세요.</li><li>길 찾기는 YAMAP 같은 전문 앱을 주로 쓰고, 이 앱은 보조로 쓰세요.</li></ul><p id="offst"></p></div></div>
 <div class="sheet" id="shs" hidden><div role="dialog" aria-label="긴급 신고"><header><h2>긴급 신고</h2><button class="x" data-x>닫기</button></header>
   <a class="call" href="tel:119">119에 전화</a><div id="sosb"></div><div id="phones"></div></div></div>
 <div class="sheet" id="shl" hidden><div role="dialog" aria-label="산행 기록"><header><h2 id="lt">산행 기록</h2><button class="x" data-x>닫기</button></header><div id="lb"></div></div></div>

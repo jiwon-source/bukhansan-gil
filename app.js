@@ -85,7 +85,8 @@ function paint() {
     for (const u of [...route.unsure, ...route.unknown]) { const a = Math.max(i0, u[0]); if (a >= u[1]) continue; strokeRoute(c, a, u[1], '#fff', 5); strokeGrade(c, a, u[1], 5, [4, 6]); }
     if (V.k > 0.08) { /* 진행 방향 화살표 */
       const gap = 90 / V.k; c.fillStyle = '#fff';
-      for (let s = gap / 2; s < route.L; s += gap) { const i = route.seg(s), x = sx(route.at(route.x, s)), y = sy(route.at(route.y, s)); if (x < 0 || y < 0 || x > vw || y > vh) continue; const a = Math.max(0, i - 1), b = Math.min(n, i + 2); c.save(); c.translate(x, y); c.rotate(Math.atan2(route.y[b] - route.y[a], route.x[b] - route.x[a])); c.beginPath(); c.moveTo(4, 0); c.lineTo(-2.5, -3.2); c.lineTo(-2.5, 3.2); c.fill(); c.restore(); } }
+      /* 왕복 코스는 지금 가는 쪽 화살표만 */ const ob = !ret && /^(out|ob)$/.test(route.c.mode), sm = route.s[route.summit], lo = ob && under ? sm : 0, hi = ob && !under ? sm : route.L;
+      for (let s = lo + gap / 2; s < hi; s += gap) { const i = route.seg(s), x = sx(route.at(route.x, s)), y = sy(route.at(route.y, s)); if (x < 0 || y < 0 || x > vw || y > vh) continue; const a = Math.max(0, i - 1), b = Math.min(n, i + 2); c.save(); c.translate(x, y); c.rotate(Math.atan2(route.y[b] - route.y[a], route.x[b] - route.x[a])); c.beginPath(); c.moveTo(4, 0); c.lineTo(-2.5, -3.2); c.lineTo(-2.5, 3.2); c.fill(); c.restore(); } }
   }
   if (!under) trail();
   if (route) {
@@ -111,7 +112,11 @@ function paint() {
   }
   const m = [50, 100, 200, 500, 1000, 2000, 5000].find(v => v * V.k > 48) || 5000; $('scale').style.width = m * V.k + 'px'; $('scale').textContent = m < 1000 ? m + 'm' : m / 1000 + 'km';
 }
-function resize() { const wide = innerWidth > innerHeight; document.body.classList.toggle('short', !wide && innerHeight < 720 || wide && innerHeight < 480); const r = $('mapbox').getBoundingClientRect(); if (!r.width) return; const first = !vw; vw = r.width; vh = r.height; dpr = Math.min(3, devicePixelRatio || 1); cv.width = vw * dpr; cv.height = vh * dpr; dirty = true; if (first) { fit(); if (going) { follow = true; ui(); } } else draw(); profile(); }
+/* 정보 칸 접기. 가로 화면은 정보 칸이 옆에 있어서 접지 않는다 */
+let folded = LS.get('fold') !== false;
+function setFold(v) { if (v != null) folded = v; const side = matchMedia('(min-width:820px) and (orientation:landscape),(max-height:480px)').matches, f = folded && !side; document.body.classList.toggle('fold', f); $('fold').lastElementChild.textContent = f ? '펼치기' : '지도 넓게'; $('fold').setAttribute('aria-expanded', !f); }
+function toggleFold(v) { if (v === folded) return; setFold(v); LS.set('fold', v); resize(); if (!going) fit(); }
+function resize() { const wide = innerWidth > innerHeight; document.body.classList.toggle('short', !wide && innerHeight < 720 || wide && innerHeight < 480); setFold(); const r = $('mapbox').getBoundingClientRect(); if (!r.width) return; const first = !vw; vw = r.width; vh = r.height; dpr = Math.min(3, devicePixelRatio || 1); cv.width = vw * dpr; cv.height = vh * dpr; dirty = true; if (first) { fit(); if (going) { follow = true; ui(); } } else draw(); profile(); }
 function fit() {
   let a = [0, 0, MW, MH]; if (route) a = [Math.min(...route.x), Math.min(...route.y), Math.max(...route.x), Math.max(...route.y)];
   const sh = document.body.classList.contains('short'), t = sh ? 74 : 110, b = 30, w = vw - (sh ? 96 : 110), h = vh - t - b; V.k = Math.min(w / Math.max(200, a[2] - a[0]), h / Math.max(200, a[3] - a[1]), 0.6);
@@ -150,6 +155,7 @@ const turnIcon = a => { const r = a * Math.PI / 180, x = 24 + 17 * Math.sin(r), 
 function ui() {
   $('bme').classList.toggle('on', follow); document.body.classList.toggle('going', going); $('offp').hidden = going || !saved0; if (!route) return;
   $('blog').hidden = going; $('bsend').hidden = !going && !me;
+  $('est').textContent = !going && route.c.off ? '점선은 추정 위치예요. 현장 표지판을 먼저 따르세요.' : '';
   $('r0').hidden = going; $('r1').hidden = !going; $('brev').hidden = /^(out|ob)$/.test(route.c.mode); $('pick').querySelector('span').hidden = going;
   const g = $('gps'); g.hidden = !going && !me && !gerr; const old = me && !sim && Date.now() - me.at > 30e3;
   g.className = gerr || !me || me.acc > 50 || old ? 'bad' : '';
@@ -165,6 +171,7 @@ function ui() {
   }
   const f = trk.info(), eta = new Date(now() + f.min * 60e3), em = eta.getHours() * 60 + eta.getMinutes() + (eta.toDateString() !== new Date(now()).toDateString() ? 1440 : 0);
   set(1, '남은 거리', km(f.left)); set(2, '남은 시간', hm(f.min)); set(3, '도착 예상', clock(eta));
+  if (trk.done && !trk.opened) { trk.opened = true; setFold(false); } /* 도착하면 끝내기가 보이게 펼친다 */
   if (trk.done) { $('next').textContent = '도착했어요. 수고하셨어요!'; $('note').textContent = `걸린 시간 ${hmt(((trk.tDone || trk.tm) - (stat.t0 || trk.t0)) / 60e3)}. 끝내기를 누르면 기록이 저장돼요.`; }
   else {
     $('next').innerHTML = ''; if (f.next) { $('next').append(`다음 ${f.next.name} `); const s = document.createElement('span'); s.textContent = `${kmt(f.next.d)} · ${hmt(f.next.min)}${f.next.up > 20 ? ` · 오르막 ${Math.round(f.next.up / 10) * 10}m` : ''}`; $('next').append(s); }
@@ -399,7 +406,7 @@ addEventListener('pagehide', save); setInterval(() => { if (going && !sim) { ui(
 function begin(saved) { viewing = false; going = true; hc = { id: route.c.id, rev: route.rev, name: route.c.name }; ret = orig = null; trk = new Tracker(route, saved ? saved.trk : { base: sim ? 1 : pastPace(logs()) }); track = saved ? saved.track.map(q => [q[0], q[1], !!q[2], (q[4] || 0) * 1e3 || saved.at, (q[3] || 0) * 1e3 || saved.at]) : []; stat = saved && saved.stat || newStat(); dusk = saved && saved.dusk || 0; duskSeen = saved && saved.duskSeen || 0; follow = true;
   if (saved && saved.ret) { orig = { route, trk: new Tracker(route, saved.otrk) }; ret = saved.ret; const r = new Route(ret, D, false, D.K), p = stat.p; applyRoute(r, new Tracker(r, saved.trk)); stat.p = p; }
   guide(); $('bend').textContent = '끝내기'; ui(); requestAnimationFrame(resize); }
-function finish() { const g = storeHike(); stopWatch(); if (sim) { clearInterval(sim.h); sim = null; me = null; } setWake(false); going = false; trk = null; track = []; if (ret) { ret = null; route = orig.route; orig = null; $('cname').textContent = hc.name + (hc.rev ? ' · 반대로' : ''); } if (g !== false) LS.del('hike'); stat = null; dusk = duskSeen = 0; follow = false; ui(); resize(); fit(); if (g) { toast(g.sim ? '시험 기록을 저장했어요' : '산행 기록을 저장했어요'); logOne(g); $('shl').hidden = false; } }
+function finish() { const g = storeHike(); stopWatch(); if (sim) { clearInterval(sim.h); sim = null; me = null; } setWake(false); going = false; trk = null; track = []; if (ret) { ret = null; route = orig.route; orig = null; $('cname').textContent = hc.name + (hc.rev ? ' · 반대로' : ''); } if (g !== false) LS.del('hike'); stat = null; dusk = duskSeen = 0; follow = false; folded = LS.get('fold') !== false; ui(); resize(); fit(); if (g) { toast(g.sim ? '시험 기록을 저장했어요' : '산행 기록을 저장했어요'); logOne(g); $('shl').hidden = false; } }
 function simulate(late) {
   if (going) return; const r = route, s0 = { now: new Date().setHours(0, 0, 0, 0) + (late ? sunset(new Date()) - r.T - 45 : 540) * 60e3, m: 0, nx: 0, ny: 0 }; stopWatch(); gerr = ''; sim = s0; begin();
   const offAt = r.T * 0.3, step = () => {
@@ -420,6 +427,8 @@ const pickSim = () => { $('shm').hidden = false; }; $('bsim').onclick = pickSim;
 $('bwake').onclick = () => setWake(!wantWake); $('bswap').onclick = () => { trk.swap(); ui(); profile(); draw(); save(); };
 $('bfit').onclick = fit; $('bme').onclick = () => { follow = true; if (!going) { compass(); startWatch(); } if (me) { V.k = Math.max(V.k, 0.3); center(); if (me.x < 0 || me.y < 0 || me.x > MW || me.y > MH) toast('지금 위치는 이 지도 밖이에요'); } ui(); draw(); };
 $('bcmp').onclick = e => { if (!navigator.onLine) { e.preventDefault(); $('bcmp').lastChild.textContent = '지금은 인터넷이 없어서 열 수 없어요'; } };
+$('fold').onclick = () => toggleFold(!folded); $('bgo2').onclick = () => $('bgo').click();
+{ let y0 = null; const p = $('panel'); p.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true }); p.addEventListener('touchend', e => { if (y0 == null) return; const d = e.changedTouches[0].clientY - y0; y0 = null; if (Math.abs(d) > 40) toggleFold(d > 0); }, { passive: true }); }
 $('pick').onclick = () => { if (going) return toast('산행을 끝내면 코스를 바꿀 수 있어요'); $('bcmp').lastChild.textContent = '인터넷이 있어야 열려요'; $('shc').hidden = false; };
 for (const s of document.querySelectorAll('.sheet')) if (s.id !== 'shq') s.addEventListener('click', e => { if (e.target === s || e.target.hasAttribute('data-x')) s.hidden = true; });
 $('bsos').onclick = () => {
