@@ -103,10 +103,10 @@ function paint() {
   }
   const m = [50, 100, 200, 500, 1000, 2000, 5000].find(v => v * V.k > 48) || 5000; $('scale').style.width = m * V.k + 'px'; $('scale').textContent = m < 1000 ? m + 'm' : m / 1000 + 'km';
 }
-function resize() { const r = $('mapbox').getBoundingClientRect(); if (!r.width) return; const first = !vw; vw = r.width; vh = r.height; dpr = Math.min(3, devicePixelRatio || 1); cv.width = vw * dpr; cv.height = vh * dpr; dirty = true; if (first) { fit(); if (going) { follow = true; ui(); } } else draw(); profile(); }
+function resize() { const wide = innerWidth > innerHeight; document.body.classList.toggle('short', !wide && innerHeight < 720 || wide && innerHeight < 480); const r = $('mapbox').getBoundingClientRect(); if (!r.width) return; const first = !vw; vw = r.width; vh = r.height; dpr = Math.min(3, devicePixelRatio || 1); cv.width = vw * dpr; cv.height = vh * dpr; dirty = true; if (first) { fit(); if (going) { follow = true; ui(); } } else draw(); profile(); }
 function fit() {
   let a = [0, 0, MW, MH]; if (route) a = [Math.min(...route.x), Math.min(...route.y), Math.max(...route.x), Math.max(...route.y)];
-  const t = 110, b = 30, w = vw - 110, h = vh - t - b; V.k = Math.min(w / Math.max(200, a[2] - a[0]), h / Math.max(200, a[3] - a[1]), 0.6);
+  const sh = document.body.classList.contains('short'), t = sh ? 74 : 110, b = 30, w = vw - (sh ? 96 : 110), h = vh - t - b; V.k = Math.min(w / Math.max(200, a[2] - a[0]), h / Math.max(200, a[3] - a[1]), 0.6);
   V.x = (a[0] + a[2]) / 2 + 16 / V.k; V.y = (a[1] + a[3]) / 2 - (t - b) / 2 / V.k; follow = false; ui(); draw();
 }
 /* 손가락 조작 */
@@ -126,7 +126,7 @@ const DEM = new Int16Array(b64(D.dem.d).buffer);
 function elev(x, y) { const u = Math.max(0, Math.min(D.dem.w - 1.001, x / KX * 3600)), v = Math.max(0, Math.min(D.dem.h - 1.001, y / KY * 3600)), i = v | 0, j = u | 0, a = v - i, b = u - j, w = D.dem.w, k = i * w + j; return DEM[k] * (1 - a) * (1 - b) + DEM[k + 1] * (1 - a) * b + DEM[k + w] * a * (1 - b) + DEM[k + w + 1] * a * b; }
 
 /* ── 상태 ── */
-let route = null, trk = null, me = null, head = null, follow = false, track = [], sim = null, watch = null, wake = null, wantWake = false, going = false, gerr = '', audio = null, viewing = false, ret = null, orig = null, hc = null, stat = null, dusk = 0, duskSeen = 0;
+let route = null, trk = null, me = null, head = null, follow = false, track = [], sim = null, watch = null, wake = null, wantWake = false, going = false, gerr = '', audio = null, viewing = false, saved0 = false, ret = null, orig = null, hc = null, stat = null, dusk = 0, duskSeen = 0;
 const newStat = () => ({ dist: 0, up: 0, ref: null, gap: 0, ex: [0, 0], t0: 0, t1: 0 });
 const km = m => m < 995 ? `${Math.round(m / 10) * 10}<i>m</i>` : `${(m / 1000).toFixed(1)}<i>km</i>`, kmt = m => km(m).replace(/<\/?i>/g, '');
 const hm = m => { m = Math.max(0, Math.round(m)); return m < 60 ? `${m}<i>분</i>` : `${Math.floor(m / 60)}<i>시간</i> ${m % 60}<i>분</i>`; }, hmt = m => hm(m).replace(/<\/?i>/g, '').replace(/ 0분$/, '');
@@ -140,7 +140,7 @@ function save() { if (going && !sim) LS.set('hike', { id: hc.id, rev: hc.rev, tr
 const DIR = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
 const turnIcon = a => { const r = a * Math.PI / 180, x = 24 + 17 * Math.sin(r), y = 25 - 17 * Math.cos(r), h = b => `${(x - 9 * Math.sin(r + b)).toFixed(1)} ${(y + 9 * Math.cos(r + b)).toFixed(1)}`; return `<path d="M24 44V25L${x.toFixed(1)} ${y.toFixed(1)}M${h(0.7)}L${x.toFixed(1)} ${y.toFixed(1)}L${h(-0.7)}"/>`; };
 function ui() {
-  $('bme').classList.toggle('on', follow); if (!route) return;
+  $('bme').classList.toggle('on', follow); document.body.classList.toggle('going', going); $('offp').hidden = going || !saved0; if (!route) return;
   $('blog').hidden = going; $('bsend').hidden = !going && !me;
   $('r0').hidden = going; $('r1').hidden = !going; $('brev').hidden = /^(out|ob)$/.test(route.c.mode); $('pick').querySelector('span').hidden = going;
   const g = $('gps'); g.hidden = !going && !me && !gerr; const old = me && !sim && Date.now() - me.at > 30e3;
@@ -318,6 +318,8 @@ $('wcopy').onclick = async () => { const t = $('msg').textContent; let ok = fals
 $('blog').onclick = logList; $('dx').onclick = () => { duskSeen = dusk; $('dusk').hidden = true; save(); };
 
 /* ── GPS ── */
+/* 위쪽 안내 칸에 가리지 않는 자리에 내 위치를 둔다 */
+function center() { if (V.k < 0.12) V.k = 0.3; const h = [...$('top').children].reduce((m, e) => Math.max(m, e.getClientRects().length ? e.offsetTop + e.offsetHeight : 0), 0); V.x = me.x; V.y = me.y - Math.min(h, vh * 0.6) / 2 / V.k; }
 function onFix(lat, lon, acc, t) {
   const x = X(lon), y = Y(lat); gerr = ''; me = { x, y, lat, lon, acc, at: t };
   if (going) {
@@ -329,8 +331,7 @@ function onFix(lat, lon, acc, t) {
     { const T = trk.joined && !trk.off && trk.info().turn; if (T && T.key && T.d < 60 && trk.rung !== T.s) { trk.rung = T.s; beep(1); } }
     if (t - (save.t || 0) > 10e3 || sim) { save.t = t; save(); }
   }
-  if (follow) { V.x = x; V.y = y; if (V.k < 0.12) V.k = 0.3; }
-  ui(); profile(); draw();
+  ui(); if (follow) center(); profile(); draw();
 }
 function startWatch() {
   if ($('inline-data')) { if (sim) return; if (going) { stat = null; finish(); } $('shs').hidden = true; ask('미리보기에서는 GPS가 안 돼요', '실제 위치는 앱을 인터넷 주소에 올린 뒤에 볼 수 있어요. 지금은 시험 걷기로 화면이 어떻게 움직이는지 볼 수 있어요.', '시험 걷기', () => { $('shm').hidden = false; }, true); return; }
@@ -370,7 +371,7 @@ $('bgo').onclick = () => { try { audio ||= new (window.AudioContext || window.we
 $('brev').onclick = () => setCourse(route.c.id, !route.rev);
 const pickSim = () => { $('shm').hidden = false; }; $('bsim').onclick = pickSim; for (const [b, l] of [['m1', false], ['m2', true]]) $(b).onclick = () => { $('shm').hidden = true; simulate(l); }; $('bend').onclick = () => trk && (trk.done || sim) ? finish() : ask('산행을 끝낼까요?', '걸은 길과 시간은 산행 기록에 저장돼요.', '끝내기', finish, true);
 $('bwake').onclick = () => setWake(!wantWake); $('bswap').onclick = () => { trk.swap(); ui(); profile(); draw(); save(); };
-$('bfit').onclick = fit; $('bme').onclick = () => { follow = true; if (!going) { compass(); startWatch(); } if (me) { V.x = me.x; V.y = me.y; V.k = Math.max(V.k, 0.3); if (me.x < 0 || me.y < 0 || me.x > MW || me.y > MH) toast('지금 위치는 이 지도 밖이에요'); } ui(); draw(); };
+$('bfit').onclick = fit; $('bme').onclick = () => { follow = true; if (!going) { compass(); startWatch(); } if (me) { V.k = Math.max(V.k, 0.3); center(); if (me.x < 0 || me.y < 0 || me.x > MW || me.y > MH) toast('지금 위치는 이 지도 밖이에요'); } ui(); draw(); };
 $('pick').onclick = () => { if (going) return toast('산행을 끝내면 코스를 바꿀 수 있어요'); $('shc').hidden = false; };
 for (const s of document.querySelectorAll('.sheet')) if (s.id !== 'shq') s.addEventListener('click', e => { if (e.target === s || e.target.hasAttribute('data-x')) s.hidden = true; });
 $('bsos').onclick = () => {
@@ -397,7 +398,8 @@ new ResizeObserver(resize).observe($('mapbox')); resize();
 
 /* ── 인터넷 없이 열기 ── */
 if ('serviceWorker' in navigator && !$('inline-data')) {
-  const ready = () => { $('offst').textContent = '지도가 이 기기에 저장됐어요. 인터넷 없이도 열려요.'; if (!LS.get('offok')) { LS.set('offok', 1); toast('지도 저장 완료. 이제 인터넷 없이도 열려요.'); } };
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!going && !document.querySelector('.sheet:not([hidden])')) location.reload(); });
+  const ready = () => { saved0 = true; ui(); $('offst').textContent = '지도가 이 기기에 저장됐어요. 인터넷 없이도 열려요.'; if (!LS.get('offok')) { LS.set('offok', 1); toast('지도 저장 완료. 이제 인터넷 없이도 열려요.'); } };
   $('offst').textContent = '지도를 저장하는 중이에요.';
   navigator.serviceWorker.register('sw.js').catch(() => { $('offst').textContent = '지도 저장에 실패했어요. 인터넷에 연결하고 다시 열어 주세요.'; });
   navigator.serviceWorker.ready.then(ready); navigator.storage?.persist?.().catch(() => {});

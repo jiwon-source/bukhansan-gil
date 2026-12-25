@@ -82,6 +82,14 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--me);outline-off
 #lerr{color:var(--warn);font-weight:600;min-height:1.5em;margin-top:10px}
 #toast{position:absolute;left:12px;right:76px;bottom:44px;background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px;font-size:15px;font-weight:600;transition:opacity .25s;pointer-events:none}
 #toast{max-width:420px}#toast.off{opacity:0}
+#offp{align-self:flex-start;background:#fbfbf6e6;color:var(--go);border-radius:99px;padding:3px 11px;font-size:13px;font-weight:700}
+/* 지도 칸이 낮을 때(브라우저 주소창이 있거나 화면이 작은 아이폰) */
+.short #side{display:grid;grid-template-columns:44px 44px;gap:8px;right:8px;bottom:10px;direction:rtl}.short #side button{width:44px;height:44px;border-radius:12px}
+.short #top{gap:6px;padding-top:calc(env(safe-area-inset-top) + 6px);padding-left:8px;padding-right:8px}.short #pick{min-height:44px;padding:6px 12px}.short #pick b{font-size:14.5px;-webkit-line-clamp:1}.short.going #pick{display:none}
+.short #turn{padding:7px 12px}.short #turn svg{width:36px;height:36px}.short #turn b{font-size:17px}.short #turn span{font-size:13.5px}.short #banner{padding:8px 12px}.short #banner svg{width:30px;height:30px}.short #banner b{font-size:16px}.short #banner button{display:none}.short #dusk{padding:7px 12px}.short #dusk b{font-size:15.5px}
+.short #toast{right:112px;font-size:14px;padding:8px 12px}
+.short #panel{padding:9px 14px calc(env(safe-area-inset-bottom) + 8px)}.short #next{margin-top:5px;font-size:15px}.short #note{font-size:13px;line-height:1.35}.short #prof{height:40px;margin-top:4px}.short .row{margin-top:7px}.short .btn{min-height:44px}
+@media (max-width:350px){.nums{gap:6px}.nums b{font-size:23px}.btn{padding:6px 6px;font-size:15px}.btn.go{font-size:17px}}
 @media (min-width:820px) and (orientation:landscape),(max-height:480px){#app{flex-direction:row-reverse}#panel{width:380px;overflow:auto;padding-top:calc(env(safe-area-inset-top) + 18px)}#prof{height:90px}.btn{min-height:46px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -95,6 +103,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--me);outline-off
       <div id="banner" role="alert" hidden><svg viewBox="0 0 40 40" id="barrow"><circle cx="20" cy="20" r="19" fill="#fff"/><path d="M20 6l9 23-9-6-9 6z" fill="#b3210f"/></svg><div><b id="btxt"></b><span id="bsub"></span><button id="bret2">돌아가는 길 보기</button></div></div>
       <div id="turn" hidden><svg viewBox="0 0 48 48" id="ta" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></svg><div><b id="tt"></b><span id="ts"></span></div></div>
       <div id="dusk" role="alert" hidden><div><b id="dt"></b><span id="ds"></span></div><button id="dx">확인</button></div>
+      <div id="offp" hidden>✓ 지도 저장됨</div>
       <div id="gps" hidden></div>
     </div>
     <div id="scale"></div>
