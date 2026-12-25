@@ -33,16 +33,17 @@ const path = (arrs, sk = 0) => { const p = new Path2D(); for (const a of arrs) {
 const net = k => { const o = D.roads[['trail', 'foot', 'minor', 'major', 'closed'][k]].slice(); D.net.f.forEach((f, i) => { if ((f & 7) === k && !(f & 16)) o.push(D.net.g[i]); }); return path(o); };
 const P = { trail: net(0), foot: net(1), minor: net(2), major: net(3), closed: net(4), water: path(D.water), wpoly: path(D.wpoly), c20: path(D.cont.filter(c => c[0] % 100), 1), c100: path(D.cont.filter(c => !(c[0] % 100)), 1) };
 const shade = new Image(); shade.onload = () => { dirty = true; draw(); }; shade.src = D.shade;
-let vw = 0, vh = 0, dpr = 1, V = { x: MW / 2, y: MH / 2, k: 0.05 }, B = null, dirty = true, raf = 0, moving = 0;
+let vw = 0, vh = 0, dpr = 1, V = { x: MW / 2, y: MH / 2, k: 0.05, r: 0 }, B = null, dirty = true, raf = 0, moving = 0;
 const kmin = () => Math.min(vw / MW, vh / MH) * 0.8, KMAX = 1.6;
 function clampV() { V.k = Math.max(kmin(), Math.min(KMAX, V.k)); V.x = Math.max(0, Math.min(MW, V.x)); V.y = Math.max(0, Math.min(MH, V.y)); }
 function renderBase() {
-  const M = 0.35, w = Math.round(vw * (1 + 2 * M) * dpr), h = Math.round(vh * (1 + 2 * M) * dpr);
+  /* 지도를 돌릴 때는 어느 각도에서도 화면을 덮게 정사각형으로 그린다 */
+  const M = 0.35, sq = Math.hypot(vw, vh) * 1.35, cw = V.r ? sq : vw * (1 + 2 * M), ch = V.r ? sq : vh * (1 + 2 * M), bd = Math.min(dpr, Math.sqrt(14e6 / (cw * ch))), w = Math.round(cw * bd), h = Math.round(ch * bd);
   if (off.width !== w || off.height !== h) { off.width = w; off.height = h; }
-  const k = V.k * dpr, c = ox; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#e4e8da'; c.fillRect(0, 0, w, h);
+  const k = V.k * bd, c = ox; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#e4e8da'; c.fillRect(0, 0, w, h);
   c.setTransform(k, 0, 0, k, w / 2 - V.x * k, h / 2 - V.y * k);
   if (shade.complete && shade.naturalWidth) c.drawImage(shade, 0, 0, MW, MH);
-  const st = (p, col, px, dash) => { c.strokeStyle = col; c.lineWidth = px * dpr / k; c.setLineDash(dash ? dash.map(v => v * dpr / k) : []); c.stroke(p); };
+  const st = (p, col, px, dash) => { c.strokeStyle = col; c.lineWidth = px * bd / k; c.setLineDash(dash ? dash.map(v => v * bd / k) : []); c.stroke(p); };
   c.lineJoin = c.lineCap = 'round'; const z = V.k;
   if (z > 0.09) st(P.c20, '#8a754a33', 0.8);
   st(P.c100, z > 0.09 ? '#8a754a77' : '#8a754a44', 1);
@@ -52,20 +53,24 @@ function renderBase() {
   if (z > 0.13) st(P.foot, '#a18d6b', 1, [2, 3]);
   if (z > 0.1) st(P.closed, '#6b6b6b88', 1, [1.5, 4]);
   st(P.trail, '#fbfbf6cc', z > 0.15 ? 3.4 : 0); st(P.trail, '#6d4f27', z > 0.15 ? 1.6 : 0.8, z > 0.15 ? [5, 3] : null);
-  B = { x: V.x, y: V.y, k: V.k, w, h }; dirty = false;
+  B = { x: V.x, y: V.y, k: V.k, cw, ch }; dirty = false;
 }
-const sx = x => (x - V.x) * V.k + vw / 2, sy = y => (y - V.y) * V.k + vh / 2;
+/* V.r은 지도를 돌린 각도(라디안). 북쪽이 위면 0 */
+let cr = 1, sr = 0; const spin = r => { V.r = r; cr = Math.cos(r); sr = Math.sin(r); };
+const sx = (x, y) => ((x - V.x) * cr - (y - V.y) * sr) * V.k + vw / 2, sy = (x, y) => ((x - V.x) * sr + (y - V.y) * cr) * V.k + vh / 2;
+/* 화면에서 잰 거리 → 지도 거리 */
+const ux = (dx, dy) => (dx * cr + dy * sr) / V.k, uy = (dx, dy) => (dy * cr - dx * sr) / V.k;
 function draw() { if (!raf) raf = requestAnimationFrame(paint); }
-function strokeRoute(c, a, b, col, w, dash) { c.beginPath(); for (let i = a; i <= b; i++) { const x = sx(route.x[i]), y = sy(route.y[i]); i === a ? c.moveTo(x, y) : c.lineTo(x, y); } c.strokeStyle = col; c.lineWidth = w; c.setLineDash(dash || []); c.stroke(); c.setLineDash([]); }
+function strokeRoute(c, a, b, col, w, dash) { c.beginPath(); for (let i = a; i <= b; i++) { const x = sx(route.x[i], route.y[i]), y = sy(route.x[i], route.y[i]); i === a ? c.moveTo(x, y) : c.lineTo(x, y); } c.strokeStyle = col; c.lineWidth = w; c.setLineDash(dash || []); c.stroke(); c.setLineDash([]); }
 /* 완만 · 조금 가파름 · 가파름 (비교 페이지와 같은 색) */
 const LV = ['#2fa24a', '#f5b400', '#e0301e'];
 function strokeGrade(c, a, b, w, dash) { c.lineCap = dash ? 'butt' : 'round'; for (const g of route.grade) { const i = Math.max(a, g[0]), j = Math.min(b, g[1]); if (i >= j) continue; c.lineDashOffset = dash ? route.s[i] * V.k : 0; strokeRoute(c, i, j, LV[g[2]], w, dash); } c.lineDashOffset = 0; c.lineCap = 'round'; }
 function paint() {
   raf = 0; if (!vw) return; clampV();
-  if (dirty || !B || (!moving && (B.k !== V.k || Math.abs(B.x - V.x) * V.k > vw * 0.3 || Math.abs(B.y - V.y) * V.k > vh * 0.3))) renderBase();
+  if (dirty || !B || (!moving && (B.k !== V.k || (V.r ? Math.hypot(B.x - V.x, B.y - V.y) * V.k + Math.hypot(vw, vh) / 2 > Math.min(B.cw, B.ch) / 2 : Math.abs(B.x - V.x) * V.k + vw / 2 > B.cw / 2 || Math.abs(B.y - V.y) * V.k + vh / 2 > B.ch / 2)))) renderBase();
   const c = cx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = '#e4e8da'; c.fillRect(0, 0, vw, vh);
-  const r = V.k / B.k, w = B.w / dpr * r, h = B.h / dpr * r;
-  c.drawImage(off, sx(B.x) - w / 2, sy(B.y) - h / 2, w, h);
+  const r = V.k / B.k, w = B.cw * r, h = B.ch * r;
+  c.save(); c.translate(sx(B.x, B.y), sy(B.x, B.y)); c.rotate(V.r); c.drawImage(off, -w / 2, -h / 2, w, h); c.restore();
   c.lineJoin = c.lineCap = 'round';
   const boxes = [], hit = b => boxes.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
   const label = (txt, x, y, o = {}) => {
@@ -73,7 +78,7 @@ function paint() {
     const tw = c.measureText(txt).width, b = [x - tw / 2 - 3, y - fs - 9, x + tw / 2 + 3, y - 4]; if (hit(b)) return false; boxes.push(b);
     c.textAlign = 'center'; c.lineWidth = 3.5; c.strokeStyle = '#fbfbf6e6'; c.strokeText(txt, x, y - 8); c.fillStyle = o.col || '#1d2b26'; c.fillText(txt, x, y - 8); return true; };
   /* 걸어온 길. 왕복 코스를 내려갈 때는 남은 길의 색이 보이도록 아래에 깐다 */
-  const trail = () => { if (track.length > 1) { c.beginPath(); track.forEach((q, i) => { const x = sx(q[0]), y = sy(q[1]); i && !q[2] ? c.lineTo(x, y) : c.moveTo(x, y); }); c.strokeStyle = '#1769e0'; c.lineWidth = 3; c.stroke(); } };
+  const trail = () => { if (track.length > 1) { c.beginPath(); track.forEach((q, i) => { const x = sx(q[0], q[1]), y = sy(q[0], q[1]); i && !q[2] ? c.lineTo(x, y) : c.moveTo(x, y); }); c.strokeStyle = '#1769e0'; c.lineWidth = 3; c.stroke(); } };
   const under = route && trk && trk.p != null && route.seg(trk.p) >= route.summit;
   if (route) {
     if (ret) { const r1 = route; route = orig.route; strokeRoute(c, 0, route.n - 1, '#5d6660aa', 3); route = r1; }
@@ -86,30 +91,34 @@ function paint() {
     if (V.k > 0.08) { /* 진행 방향 화살표 */
       const gap = 90 / V.k; c.fillStyle = '#fff';
       /* 왕복 코스는 지금 가는 쪽 화살표만 */ const ob = !ret && /^(out|ob)$/.test(route.c.mode), sm = route.s[route.summit], lo = ob && under ? sm : 0, hi = ob && !under ? sm : route.L;
-      for (let s = lo + gap / 2; s < hi; s += gap) { const i = route.seg(s), x = sx(route.at(route.x, s)), y = sy(route.at(route.y, s)); if (x < 0 || y < 0 || x > vw || y > vh) continue; const a = Math.max(0, i - 1), b = Math.min(n, i + 2); c.save(); c.translate(x, y); c.rotate(Math.atan2(route.y[b] - route.y[a], route.x[b] - route.x[a])); c.beginPath(); c.moveTo(4, 0); c.lineTo(-2.5, -3.2); c.lineTo(-2.5, 3.2); c.fill(); c.restore(); } }
+      for (let s = lo + gap / 2; s < hi; s += gap) { const i = route.seg(s), x = sx(route.at(route.x, s), route.at(route.y, s)), y = sy(route.at(route.x, s), route.at(route.y, s)); if (x < 0 || y < 0 || x > vw || y > vh) continue; const a = Math.max(0, i - 1), b = Math.min(n, i + 2); c.save(); c.translate(x, y); c.rotate(V.r + Math.atan2(route.y[b] - route.y[a], route.x[b] - route.x[a])); c.beginPath(); c.moveTo(4, 0); c.lineTo(-2.5, -3.2); c.lineTo(-2.5, 3.2); c.fill(); c.restore(); } }
   }
   if (!under) trail();
   if (route) {
     const seen = new Set();
-    const dot = (p, col, rad) => { const x = sx(route.x[p.i]), y = sy(route.y[p.i]); c.beginPath(); c.arc(x, y, rad, 0, 7); c.fillStyle = col; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(); return [x, y]; };
+    const dot = (p, col, rad) => { const x = sx(route.x[p.i], route.y[p.i]), y = sy(route.x[p.i], route.y[p.i]); c.beginPath(); c.arc(x, y, rad, 0, 7); c.fillStyle = col; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(); return [x, y]; };
     const same = Math.hypot(route.x[0] - route.x[route.n - 1], route.y[0] - route.y[route.n - 1]) < 120;
     let q = dot({ i: 0 }, '#17694a', 7); label(ret ? route.pts[0].name : same ? '출발·도착' : '출발', q[0], q[1], { col: '#17694a', wt: 800, fs: 13 });
     if (!same) { q = dot({ i: route.n - 1 }, '#1d2b26', 7); label(ret ? '출발점' : '도착', q[0], q[1], { wt: 800, fs: 13 }); }
-    for (const p of [...route.pts].sort((a, b) => (b.k === 'k') - (a.k === 'k'))) { if (p.i < 3 || p.i > route.n - 4 || seen.has(p.name)) continue; seen.add(p.name); const x = sx(route.x[p.i]), y = sy(route.y[p.i]);
+    for (const p of [...route.pts].sort((a, b) => (b.k === 'k') - (a.k === 'k'))) { if (p.i < 3 || p.i > route.n - 4 || seen.has(p.name)) continue; seen.add(p.name); const x = sx(route.x[p.i], route.y[p.i]), y = sy(route.x[p.i], route.y[p.i]);
       if (p.k === 'k') { c.beginPath(); c.moveTo(x, y - 7); c.lineTo(x + 7, y + 5); c.lineTo(x - 7, y + 5); c.closePath(); c.fillStyle = '#1d2b26'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#fff'; c.stroke(); } else dot(p, '#1d2b26', 4);
       if (p.k === 'k' || V.k > 0.07) label(p.name, x, y, { fs: p.k === 'k' ? 14 : 12.5, wt: 700 }); }
-    if (V.k > 0.16) for (const s of route.c.S) { const g = { TOILET: ['화장실', '#3d5a80'], SPRING: ['약수', '#1769a0'], SHELTER: ['대피소', '#17694a'] }[s[1]]; if (!g) continue; const x = sx(X(s[3])), y = sy(Y(s[2])); c.beginPath(); c.arc(x, y, 3.5, 0, 7); c.fillStyle = g[1]; c.fill(); label(g[0], x, y, { fs: 11, col: g[1] }); }
+    if (V.k > 0.16) for (const s of route.c.S) { const g = { TOILET: ['화장실', '#3d5a80'], SPRING: ['약수', '#1769a0'], SHELTER: ['대피소', '#17694a'] }[s[1]]; if (!g) continue; const x = sx(X(s[3]), Y(s[2])), y = sy(X(s[3]), Y(s[2])); c.beginPath(); c.arc(x, y, 3.5, 0, 7); c.fillStyle = g[1]; c.fill(); label(g[0], x, y, { fs: 11, col: g[1] }); }
   }
-  if (V.k > 0.06) for (const l of D.lab) { const x = sx(X(l[2])), y = sy(Y(l[1])); if (label(/^[A-Z]/.test(l[0]) ? '문필봉' : l[0] + (l[3] && V.k > 0.14 ? ` ${l[3]}` : ''), x, y, { fs: 11.5, col: '#4b4030' })) { c.beginPath(); c.moveTo(x, y - 4); c.lineTo(x + 4, y + 3); c.lineTo(x - 4, y + 3); c.fillStyle = '#4b4030'; c.fill(); } }
+  if (V.k > 0.06) for (const l of D.lab) { const x = sx(X(l[2]), Y(l[1])), y = sy(X(l[2]), Y(l[1])); if (label(/^[A-Z]/.test(l[0]) ? '문필봉' : l[0] + (l[3] && V.k > 0.14 ? ` ${l[3]}` : ''), x, y, { fs: 11.5, col: '#4b4030' })) { c.beginPath(); c.moveTo(x, y - 4); c.lineTo(x + 4, y + 3); c.lineTo(x - 4, y + 3); c.fillStyle = '#4b4030'; c.fill(); } }
   if (trk && route.turns && trk.joined && !trk.done && V.k > 0.12) { /* 가까운 갈림길의 가지 말 길 */
-    for (const T of route.turns.filter(q => q.e > trk.p - 15 && q.s < trk.p + 500).slice(0, 3)) for (const w of T.wrong) { const x = sx(w.x), y = sy(w.y); c.beginPath(); c.arc(x, y, 8, 0, 7); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = '#b3210f'; c.lineWidth = 2; c.stroke(); c.lineWidth = 2.6; c.beginPath(); c.moveTo(x - 4, y - 4); c.lineTo(x + 4, y + 4); c.moveTo(x + 4, y - 4); c.lineTo(x - 4, y + 4); c.stroke(); } }
+    for (const T of route.turns.filter(q => q.e > trk.p - 15 && q.s < trk.p + 500).slice(0, 3)) for (const w of T.wrong) { const x = sx(w.x, w.y), y = sy(w.x, w.y); c.beginPath(); c.arc(x, y, 8, 0, 7); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = '#b3210f'; c.lineWidth = 2; c.stroke(); c.lineWidth = 2.6; c.beginPath(); c.moveTo(x - 4, y - 4); c.lineTo(x + 4, y + 4); c.moveTo(x + 4, y - 4); c.lineTo(x - 4, y + 4); c.stroke(); } }
   if (me) {
-    const x = sx(me.x), y = sy(me.y), ra = me.acc * V.k;
-    if (trk && trk.off && trk.near) { c.beginPath(); c.moveTo(x, y); c.lineTo(sx(route.at(route.x, trk.near.s)), sy(route.at(route.y, trk.near.s))); c.strokeStyle = '#fff'; c.lineWidth = 6; c.stroke(); c.strokeStyle = '#1769e0'; c.lineWidth = 3; c.setLineDash([6, 6]); c.stroke(); c.setLineDash([]); }
+    const x = sx(me.x, me.y), y = sy(me.x, me.y), ra = me.acc * V.k;
+    if (trk && trk.off && trk.near) { c.beginPath(); c.moveTo(x, y); c.lineTo(sx(route.at(route.x, trk.near.s), route.at(route.y, trk.near.s)), sy(route.at(route.x, trk.near.s), route.at(route.y, trk.near.s))); c.strokeStyle = '#fff'; c.lineWidth = 6; c.stroke(); c.strokeStyle = '#1769e0'; c.lineWidth = 3; c.setLineDash([6, 6]); c.stroke(); c.setLineDash([]); }
     if (ra > 10) { c.beginPath(); c.arc(x, y, ra, 0, 7); c.fillStyle = '#1769e022'; c.fill(); c.lineWidth = 1; c.strokeStyle = '#1769e066'; c.stroke(); }
-    if (head != null) { c.save(); c.translate(x, y); c.rotate(head * Math.PI / 180); const g = c.createRadialGradient(0, 0, 6, 0, 0, 46); g.addColorStop(0, '#1769e0b0'); g.addColorStop(1, '#1769e000'); c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 46, -2.0, -1.14); c.fill(); c.restore(); }
-    c.beginPath(); c.arc(x, y, 9, 0, 7); c.fillStyle = Date.now() - me.at > 30e3 && !sim ? '#7d8a94' : '#1769e0'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke();
+    /* 내 위치: 앞쪽을 가리키는 화살표. 방향을 아직 모르면 동그라미 */
+    const col = Date.now() - me.at > 30e3 && !sim ? '#7d8a94' : '#1769e0';
+    if (head != null) { c.save(); c.translate(x, y); c.rotate(head * Math.PI / 180 + V.r); const g = c.createRadialGradient(0, 0, 10, 0, 0, 62); g.addColorStop(0, '#1769e08c'); g.addColorStop(1, '#1769e000'); c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 62, -2.0, -1.14); c.fill();
+      c.beginPath(); c.moveTo(0, -20); c.lineTo(15, 15); c.lineTo(0, 7); c.lineTo(-15, 15); c.closePath(); c.lineJoin = 'round'; c.lineWidth = 8; c.strokeStyle = '#1d2b2640'; c.stroke(); c.lineWidth = 6; c.strokeStyle = '#fff'; c.stroke(); c.fillStyle = col; c.fill(); c.restore(); }
+    else { c.beginPath(); c.arc(x, y, 9, 0, 7); c.fillStyle = col; c.fill(); c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke(); }
   }
+  $('ndl').style.transform = `rotate(${V.r}rad)`;
   const m = [50, 100, 200, 500, 1000, 2000, 5000].find(v => v * V.k > 48) || 5000; $('scale').style.width = m * V.k + 'px'; $('scale').textContent = m < 1000 ? m + 'm' : m / 1000 + 'km';
 }
 /* 정보 칸 접기. 가로 화면은 정보 칸이 옆에 있어서 접지 않는다 */
@@ -118,6 +127,7 @@ function setFold(v) { if (v != null) folded = v; const side = matchMedia('(min-w
 function toggleFold(v) { if (v === folded) return; setFold(v); LS.set('fold', v); resize(); if (!going) fit(); }
 function resize() { const wide = innerWidth > innerHeight; document.body.classList.toggle('short', !wide && innerHeight < 720 || wide && innerHeight < 480); setFold(); const r = $('mapbox').getBoundingClientRect(); if (!r.width) return; const first = !vw; vw = r.width; vh = r.height; dpr = Math.min(3, devicePixelRatio || 1); cv.width = vw * dpr; cv.height = vh * dpr; dirty = true; if (first) { fit(); if (going) { follow = true; ui(); } } else draw(); profile(); }
 function fit() {
+  spin(0);
   let a = [0, 0, MW, MH]; if (route) a = [Math.min(...route.x), Math.min(...route.y), Math.max(...route.x), Math.max(...route.y)];
   const sh = document.body.classList.contains('short'), t = sh ? 74 : 110, b = 30, w = vw - (sh ? 96 : 110), h = vh - t - b; V.k = Math.min(w / Math.max(200, a[2] - a[0]), h / Math.max(200, a[3] - a[1]), 0.6);
   V.x = (a[0] + a[2]) / 2 + 16 / V.k; V.y = (a[1] + a[3]) / 2 - (t - b) / 2 / V.k; follow = false; ui(); draw();
@@ -125,12 +135,14 @@ function fit() {
 /* 손가락 조작 */
 const ptr = new Map(); let settle = 0;
 const mid = () => { const a = [...ptr.values()]; return a.length > 1 ? { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) } : { ...a[0], d: 0 }; };
-const zoomAt = (px, py, f) => { const wx = V.x + (px - vw / 2) / V.k, wy = V.y + (py - vh / 2) / V.k; V.k = Math.max(kmin(), Math.min(KMAX, V.k * f)); V.x = wx - (px - vw / 2) / V.k; V.y = wy - (py - vh / 2) / V.k; };
+const zoomAt = (px, py, f) => { const a = px - vw / 2, b = py - vh / 2, wx = V.x + ux(a, b), wy = V.y + uy(a, b); V.k = Math.max(kmin(), Math.min(KMAX, V.k * f)); V.x = wx - ux(a, b); V.y = wy - uy(a, b); };
 const xy = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 const rest = () => { clearTimeout(settle); settle = setTimeout(() => { moving = 0; draw(); }, 140); };
 let last = null, tap = null;
 cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, xy(e)); last = mid(); moving = 1; if (ptr.size === 1) { const q = xy(e), n = Date.now(); if (tap && n - tap.t < 300 && Math.hypot(q.x - tap.x, q.y - tap.y) < 30) { zoomAt(q.x, q.y, 2); draw(); tap = null; } else tap = { ...q, t: n }; } });
-cv.addEventListener('pointermove', e => { if (!ptr.has(e.pointerId)) return; ptr.set(e.pointerId, xy(e)); const m = mid(); if (Math.hypot(m.x - last.x, m.y - last.y) > 0.5 && follow) { follow = false; ui(); } V.x -= (m.x - last.x) / V.k; V.y -= (m.y - last.y) / V.k; if (m.d && last.d) zoomAt(m.x, m.y, m.d / last.d); last = m; draw(); });
+cv.addEventListener('pointermove', e => { if (!ptr.has(e.pointerId)) return; ptr.set(e.pointerId, xy(e)); const m = mid();
+  /* 따라가는 중에 두 손가락으로 벌리면 내 위치를 두고 확대만 한다 */ if (follow && me && m.d && last.d) { V.k = Math.max(0.12, Math.min(KMAX, V.k * m.d / last.d)); last = m; center(); draw(); return; }
+  if (Math.hypot(m.x - last.x, m.y - last.y) > 0.5 && follow) { follow = false; ui(); } { const a = m.x - last.x, b = m.y - last.y; V.x -= ux(a, b); V.y -= uy(a, b); } if (m.d && last.d) zoomAt(m.x, m.y, m.d / last.d); last = m; draw(); });
 for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, e => { ptr.delete(e.pointerId); if (ptr.size) last = mid(); else rest(); });
 cv.addEventListener('wheel', e => { e.preventDefault(); const q = xy(e); moving = 1; zoomAt(q.x, q.y, Math.exp(-e.deltaY * 0.0016)); draw(); rest(); }, { passive: false });
 
@@ -139,7 +151,7 @@ const DEM = new Int16Array(b64(D.dem.d).buffer);
 function elev(x, y) { const u = Math.max(0, Math.min(D.dem.w - 1.001, x / KX * 3600)), v = Math.max(0, Math.min(D.dem.h - 1.001, y / KY * 3600)), i = v | 0, j = u | 0, a = v - i, b = u - j, w = D.dem.w, k = i * w + j; return DEM[k] * (1 - a) * (1 - b) + DEM[k + 1] * (1 - a) * b + DEM[k + w] * a * (1 - b) + DEM[k + w + 1] * a * b; }
 
 /* ── 상태 ── */
-let route = null, trk = null, me = null, head = null, follow = false, track = [], sim = null, watch = null, wake = null, wantWake = false, going = false, gerr = '', audio = null, viewing = false, saved0 = false, ret = null, orig = null, hc = null, stat = null, dusk = 0, duskSeen = 0;
+let route = null, trk = null, me = null, head = null, follow = false, track = [], sim = null, watch = null, wake = null, wantWake = false, going = false, gerr = '', audio = null, viewing = false, saved0 = false, ret = null, orig = null, hc = null, stat = null, dusk = 0, duskSeen = 0, nav = LS.get('nav') !== false;
 const newStat = () => ({ dist: 0, up: 0, ref: null, gap: 0, ex: [0, 0], t0: 0, t1: 0 });
 const km = m => m < 995 ? `${Math.round(m / 10) * 10}<i>m</i>` : `${(m / 1000).toFixed(1)}<i>km</i>`, kmt = m => km(m).replace(/<\/?i>/g, '');
 const hm = m => { m = Math.max(0, Math.round(m)); return m < 60 ? `${m}<i>분</i>` : `${Math.floor(m / 60)}<i>시간</i> ${m % 60}<i>분</i>`; }, hmt = m => hm(m).replace(/<\/?i>/g, '').replace(/ 0분$/, '');
@@ -373,9 +385,16 @@ $('blog').onclick = logList; $('dx').onclick = () => { duskSeen = dusk; $('dusk'
 
 /* ── GPS ── */
 /* 위쪽 안내 칸에 가리지 않는 자리에 내 위치를 둔다 */
-function center() { if (V.k < 0.12) V.k = 0.3; const h = [...$('top').children].reduce((m, e) => Math.max(m, e.getClientRects().length ? e.offsetTop + e.offsetHeight : 0), 0); V.x = me.x; V.y = me.y - Math.min(h, vh * 0.6) / 2 / V.k; }
+function center() { if (V.k < 0.12) V.k = 0.3; const h = [...$('top').children].reduce((m, e) => Math.max(m, e.getClientRects().length ? e.offsetTop + e.offsetHeight : 0), 0); const up = nav && head != null; spin(up ? -head * Math.PI / 180 : 0);
+  let a = Math.min(h, vh * 0.6) / 2; if (up) a = Math.max(a, vh * 0.14); V.x = me.x - ux(0, a); V.y = me.y - uy(0, a); }
+/* 보는 방향. 나침반이 있으면 나침반, 없으면 걸어온 방향. 떨림을 줄이려고 조금씩 따라간다 */
+let headT = null, ht = 0, compassAt = 0, crs = null; const wrap = d => ((d + 540) % 360 + 360) % 360 - 180;
+function aim(t) { headT = (t + 360) % 360; if (head == null) { head = headT; if (follow && me) center(); draw(); } else if (!ht && Math.abs(wrap(headT - head)) > 2.5) ht = setTimeout(turnStep, 0); }
+function turnStep() { ht = 0; if (headT == null || head == null) return; const d = wrap(headT - head); head = (head + (Math.abs(d) < 1 ? d : d * 0.35) + 360) % 360; if (document.visibilityState === 'visible' && me) { if (trk && trk.off && !(turnStep.n = (turnStep.n + 1 || 0) % 3)) ui(); if (follow && nav && !ptr.size) center(); draw(); } if (Math.abs(d) >= 1) ht = setTimeout(turnStep, 66); }
+function course(x, y, acc) { if (!crs) { crs = { x, y }; return; } const d = Math.hypot(x - crs.x, y - crs.y); if (d < Math.max(12, Math.min(acc, 40) * 0.8)) return; const a = Math.atan2(x - crs.x, crs.y - y) * 180 / Math.PI; crs = { x, y }; if (Date.now() - compassAt > 5e3) aim(a); }
+function setNav(v) { nav = v; LS.set('nav', v); follow = true; if (me) center(); else if (!v) spin(0); toast(v ? head == null ? '방향을 아직 몰라요. 조금 걸으면 지도가 돌아가요' : '내가 보는 쪽이 위예요' : '북쪽이 위예요'); $('north').setAttribute('aria-label', v ? '북쪽이 위로 오게 보기' : '내가 보는 쪽이 위로 오게 보기'); ui(); draw(); }
 function onFix(lat, lon, acc, t) {
-  const x = X(lon), y = Y(lat); gerr = ''; me = { x, y, lat, lon, acc, at: t };
+  const x = X(lon), y = Y(lat); gerr = ''; me = { x, y, lat, lon, acc, at: t }; if (acc < 60) course(x, y, acc);
   if (going) {
     const l = track[track.length - 1], moved = acc < 40 && (!l || Math.hypot(x - l[0], y - l[1]) > Math.max(8, acc * 0.5)) && !spike(x, y, t, l); if (!moved && l && !spike.n) l[3] = t;
     for (const e of trk.fix(x, y, acc, t)) {
@@ -396,7 +415,8 @@ function startWatch() {
 }
 function stopWatch() { if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; }
 async function compass() { try { if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission && await DeviceOrientationEvent.requestPermission() !== 'granted') return; } catch { return; }
-  if (compass.on) return; compass.on = 1; let q = 0; addEventListener('deviceorientation', e => { if (e.webkitCompassHeading == null) return; const a = (window.orientation || 0); head = (e.webkitCompassHeading + a + 360) % 360; const n = Date.now(); if (n - q > 150 && me) { q = n; if (trk && trk.off) ui(); draw(); } }); }
+  if (compass.on) return; compass.on = 1; const DECL = -8.8; /* 아이폰 나침반은 자북 기준. 서울의 자북은 진북보다 약 8.8도 서쪽 */
+  addEventListener('deviceorientation', e => { if (e.webkitCompassHeading == null || e.webkitCompassAccuracy < 0) return; compassAt = Date.now(); if (e.webkitCompassAccuracy > 35 && !compass.told) { compass.told = 1; toast('나침반이 흔들려요. 휴대폰을 8자로 몇 번 돌려 주세요'); } aim(e.webkitCompassHeading + DECL + (window.orientation || 0)); }); }
 async function setWake(on) { wantWake = on; try { if (on && !wake && document.visibilityState === 'visible') { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } if (!on && wake) { await wake.release(); wake = null; } } catch { wantWake = false; toast('이 기기에서는 화면 켜 두기를 쓸 수 없어요'); }
   $('bwake').classList.toggle('on', wantWake); $('bwake').textContent = wantWake ? '화면 켜 두는 중' : '화면 켜 두기'; }
 /* 화면을 다시 켜면 GPS를 새로 잡는다 */
@@ -406,9 +426,9 @@ addEventListener('pagehide', save); setInterval(() => { if (going && !sim) { ui(
 function begin(saved) { viewing = false; going = true; hc = { id: route.c.id, rev: route.rev, name: route.c.name }; ret = orig = null; trk = new Tracker(route, saved ? saved.trk : { base: sim ? 1 : pastPace(logs()) }); track = saved ? saved.track.map(q => [q[0], q[1], !!q[2], (q[4] || 0) * 1e3 || saved.at, (q[3] || 0) * 1e3 || saved.at]) : []; stat = saved && saved.stat || newStat(); dusk = saved && saved.dusk || 0; duskSeen = saved && saved.duskSeen || 0; follow = true;
   if (saved && saved.ret) { orig = { route, trk: new Tracker(route, saved.otrk) }; ret = saved.ret; const r = new Route(ret, D, false, D.K), p = stat.p; applyRoute(r, new Tracker(r, saved.trk)); stat.p = p; }
   guide(); $('bend').textContent = '끝내기'; ui(); requestAnimationFrame(resize); }
-function finish() { const g = storeHike(); stopWatch(); if (sim) { clearInterval(sim.h); sim = null; me = null; } setWake(false); going = false; trk = null; track = []; if (ret) { ret = null; route = orig.route; orig = null; $('cname').textContent = hc.name + (hc.rev ? ' · 반대로' : ''); } if (g !== false) LS.del('hike'); stat = null; dusk = duskSeen = 0; follow = false; folded = LS.get('fold') !== false; ui(); resize(); fit(); if (g) { toast(g.sim ? '시험 기록을 저장했어요' : '산행 기록을 저장했어요'); logOne(g); $('shl').hidden = false; } }
+function finish() { const g = storeHike(); stopWatch(); if (sim) { clearInterval(sim.h); sim = null; me = null; head = headT = null; } crs = null; setWake(false); going = false; trk = null; track = []; if (ret) { ret = null; route = orig.route; orig = null; $('cname').textContent = hc.name + (hc.rev ? ' · 반대로' : ''); } if (g !== false) LS.del('hike'); stat = null; dusk = duskSeen = 0; follow = false; folded = LS.get('fold') !== false; ui(); resize(); fit(); if (g) { toast(g.sim ? '시험 기록을 저장했어요' : '산행 기록을 저장했어요'); logOne(g); $('shl').hidden = false; } }
 function simulate(late) {
-  if (going) return; const r = route, s0 = { now: new Date().setHours(0, 0, 0, 0) + (late ? sunset(new Date()) - r.T - 45 : 540) * 60e3, m: 0, nx: 0, ny: 0 }; stopWatch(); gerr = ''; sim = s0; begin();
+  if (going) return; const r = route, s0 = { now: new Date().setHours(0, 0, 0, 0) + (late ? sunset(new Date()) - r.T - 45 : 540) * 60e3, m: 0, nx: 0, ny: 0 }; stopWatch(); gerr = ''; sim = s0; head = headT = crs = null; begin();
   const offAt = r.T * 0.3, step = () => {
     s0.now += 6e3; s0.m += late && s0.m > r.T * 0.25 ? 0.06 : 0.1; if (s0.m > r.T) { clearInterval(s0.h); return; }
     let i = 0; while (i < r.n - 2 && r.t[i + 1] < s0.m) i++; const w = Math.min(1, (s0.m - r.t[i]) / Math.max(1e-6, r.t[i + 1] - r.t[i]));
@@ -421,11 +441,11 @@ function simulate(late) {
 }
 let qf; function ask(t, p, y, f, no) { $('qt').textContent = t; $('qp').textContent = p; $('qy').textContent = y; $('qn').hidden = !no; qf = f; $('shq').hidden = false; $('qy').focus(); }
 $('qy').onclick = () => { $('shq').hidden = true; qf && qf(); }; $('qn').onclick = () => { $('shq').hidden = true; };
-$('bgo').onclick = () => { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {} compass(); begin(); startWatch(); };
+$('bgo').onclick = () => { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {} compass(); begin(); startWatch(); if (nav && (LS.get('navtip') || 0) < 3) { LS.set('navtip', (LS.get('navtip') || 0) + 1); toast('보는 쪽이 지도 위로 와요. 나침반을 누르면 북쪽이 위예요'); } };
 $('brev').onclick = () => setCourse(route.c.id, !route.rev);
 const pickSim = () => { $('shm').hidden = false; }; $('bsim').onclick = pickSim; for (const [b, l] of [['m1', false], ['m2', true]]) $(b).onclick = () => { $('shm').hidden = true; simulate(l); }; $('bend').onclick = () => trk && (trk.done || sim) ? finish() : ask('산행을 끝낼까요?', '걸은 길과 시간은 산행 기록에 저장돼요.', '끝내기', finish, true);
 $('bwake').onclick = () => setWake(!wantWake); $('bswap').onclick = () => { trk.swap(); ui(); profile(); draw(); save(); };
-$('bfit').onclick = fit; $('bme').onclick = () => { follow = true; if (!going) { compass(); startWatch(); } if (me) { V.k = Math.max(V.k, 0.3); center(); if (me.x < 0 || me.y < 0 || me.x > MW || me.y > MH) toast('지금 위치는 이 지도 밖이에요'); } ui(); draw(); };
+$('bfit').onclick = fit; $('north').onclick = () => setNav(!(nav && V.r)); $('bme').onclick = () => { follow = true; if (!going) { compass(); startWatch(); } if (me) { V.k = Math.max(V.k, 0.3); center(); if (me.x < 0 || me.y < 0 || me.x > MW || me.y > MH) toast('지금 위치는 이 지도 밖이에요'); } ui(); draw(); };
 $('bcmp').onclick = e => { if (!navigator.onLine) { e.preventDefault(); $('bcmp').lastChild.textContent = '지금은 인터넷이 없어서 열 수 없어요'; } };
 $('fold').onclick = () => toggleFold(!folded); $('bgo2').onclick = () => $('bgo').click();
 { let y0 = null; const p = $('panel'); p.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true }); p.addEventListener('touchend', e => { if (y0 == null) return; const d = e.changedTouches[0].clientY - y0; y0 = null; if (Math.abs(d) > 40) toggleFold(d > 0); }, { passive: true }); }
