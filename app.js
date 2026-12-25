@@ -84,7 +84,7 @@ function paint() {
     const seen = new Set();
     const dot = (p, col, rad) => { const x = sx(route.x[p.i]), y = sy(route.y[p.i]); c.beginPath(); c.arc(x, y, rad, 0, 7); c.fillStyle = col; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(); return [x, y]; };
     const same = Math.hypot(route.x[0] - route.x[route.n - 1], route.y[0] - route.y[route.n - 1]) < 120;
-    let q = dot({ i: 0 }, '#17694a', 7); label(ret ? '돌아선 곳' : same ? '출발·도착' : '출발', q[0], q[1], { col: '#17694a', wt: 800, fs: 13 });
+    let q = dot({ i: 0 }, '#17694a', 7); label(ret ? route.pts[0].name : same ? '출발·도착' : '출발', q[0], q[1], { col: '#17694a', wt: 800, fs: 13 });
     if (!same) { q = dot({ i: route.n - 1 }, '#1d2b26', 7); label(ret ? '출발점' : '도착', q[0], q[1], { wt: 800, fs: 13 }); }
     for (const p of [...route.pts].sort((a, b) => (b.k === 'k') - (a.k === 'k'))) { if (p.i < 3 || p.i > route.n - 4 || seen.has(p.name)) continue; seen.add(p.name); const x = sx(route.x[p.i]), y = sy(route.y[p.i]);
       if (p.k === 'k') { c.beginPath(); c.moveTo(x, y - 7); c.lineTo(x + 7, y + 5); c.lineTo(x - 7, y + 5); c.closePath(); c.fillStyle = '#1d2b26'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#fff'; c.stroke(); } else dot(p, '#d9381e', 4);
@@ -169,9 +169,9 @@ function ui() {
     if (dusk > was && dusk > duskSeen) beep(2); if (dusk < duskSeen) duskSeen = dusk;
     const box = $('dusk'); box.hidden = dusk <= duskSeen || trk.off;
     if (!box.hidden) {
-      const bk = trk.back(), be = new Date(now() + bk * 60e3);
+      const bk = ret && ret.dest ? homeMin() : trk.back(), be = new Date(now() + bk * 60e3);
       $('dt').textContent = ['', '해 지기 전까지 여유가 적어요', '해 지기 전에 못 내려올 것 같아요', '해가 졌어요'][dusk];
-      $('ds').textContent = `${dusk === 3 ? '랜턴을 켜고 천천히 걸으세요. ' : ''}도착 예상 ${clock(eta)}, 일몰 ${mclock(ss)}.${!ret && bk + 10 < f.min ? ` 지금 되돌아가면 출발점에 ${clock(be)}쯤 도착해요.` : ''}`; }
+      $('ds').textContent = `${dusk === 3 ? '랜턴을 켜고 천천히 걸으세요. ' : ''}도착 예상 ${clock(eta)}, 일몰 ${mclock(ss)}.${(!ret || ret.dest) && bk + 10 < f.min ? ` 지금 되돌아가면 출발점에 ${clock(be)}쯤 도착해요.` : ''}`; }
   }
   const sw = $('bswap'), al = trk.alts[0]; sw.hidden = !al || trk.off || trk.done;
   if (al) { const toDown = al.s > trk.p; sw.textContent = /^(out|ob)$/.test(route.c.mode) ? (toDown ? '내려가는 길이에요' : '아직 올라가요') : (toDown ? '돌아오는 길이에요' : '아직 가는 길이에요'); }
@@ -184,7 +184,7 @@ function ui() {
   }
   const bn = $('banner'); bn.hidden = !trk.off;
   if (trk.off && me) { const tx = route.at(route.x, trk.near.s), ty = route.at(route.y, trk.near.s), br = (Math.atan2(tx - me.x, -(ty - me.y)) * 180 / Math.PI + 360) % 360;
-    $('btxt').textContent = `${ret ? '돌아가는 길' : '코스'}에서 ${kmt(trk.d)} 벗어났어요`; $('bsub').textContent = `${DIR[Math.round(br / 45) % 8]}쪽이 가장 가까운 ${ret ? '길' : '코스'}예요.${route.c.off ? ' 코스 선이 추정이라 틀릴 수 있어요. 현장 표지판을 먼저 따르세요.' : ''}`; $('barrow').style.transform = `rotate(${br - (head != null ? head : 0)}deg)`; }
+    $('btxt').textContent = `${ret ? ret.dest ? '바꾼 길' : '돌아가는 길' : '코스'}에서 ${kmt(trk.d)} 벗어났어요`; $('bsub').textContent = `${DIR[Math.round(br / 45) % 8]}쪽이 가장 가까운 ${ret ? '길' : '코스'}예요.${route.c.off ? ' 코스 선이 추정이라 틀릴 수 있어요. 현장 표지판을 먼저 따르세요.' : ''}`; $('barrow').style.transform = `rotate(${br - (head != null ? head : 0)}deg)`; }
 }
 function profile() {
   const e = $('prof'), r = e.getBoundingClientRect(); if (!route || !r.width) return; const w = r.width, h = r.height, q = Math.min(3, devicePixelRatio || 1), c = e.getContext('2d');
@@ -194,7 +194,7 @@ function profile() {
   const area = (a, b, col) => { c.beginPath(); c.moveTo(px(a), h); for (let i = 0; i <= 160; i++) { const s = a + (b - a) * i / 160; c.lineTo(px(s), py(route.at(route.es, s))); } c.lineTo(px(b), h); c.fillStyle = col; c.fill(); };
   area(0, route.L, '#cbd6c0'); const p = trk && trk.joined ? trk.p : null; if (p > 0) area(0, p, '#8fa593');
   for (const d of route.steep) { c.beginPath(); for (let i = d.a; i <= d.b; i++) c.lineTo(px(route.s[i]), py(route.es[i])); c.strokeStyle = '#d9381e'; c.lineWidth = 2.5; c.stroke(); }
-  c.font = '600 11px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif'; const im = route.es.indexOf(hi), tx = `${route.pts.find(v => v.k === 'k' && Math.abs(v.i - im) < 12)?.name || '최고'} ${Math.round(Math.max(...route.ele))}m`, tw = c.measureText(tx).width;
+  c.font = '600 11px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif'; const im = route.es.indexOf(hi), pk = route.pts.find(v => v.k === 'k' && Math.abs(v.i - im) < 12)?.name, kn = pk && D.lab.find(l => l[4] === 'p' && (l[0] === pk || l[0] === `북한산(${pk})`)), tx = `${pk || '최고'} ${kn ? kn[3] : Math.round(Math.max(...route.ele))}m`, tw = c.measureText(tx).width;
   c.fillStyle = '#1d2b26'; c.textAlign = 'left'; c.fillText(tx, Math.max(4, Math.min(w - tw - 4, px(route.s[im]) - tw / 2)), 11);
   if (p != null) { c.beginPath(); c.arc(px(p), py(route.at(route.es, p)), 6, 0, 7); c.fillStyle = '#1769e0'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#fff'; c.stroke(); }
 }
@@ -271,9 +271,47 @@ function backWays() {
   if (f) { const b = mk(f), near = b.r.x.filter((x, i) => { for (let j = 0; j < a.r.n; j++) if (Math.hypot(a.r.x[j] - x, a.r.y[j] - b.r.y[i]) < 30) return true; return false; }).length / b.r.n; b.kind = '다른 등산로로'; if (near > 0.92) a.same = true; else out.push(b); } else a.none = true;
   return out;
 }
+/* 산행 중에 고를 수 있는 봉우리와 문. 암릉이거나 출입이 막힌 봉우리는 뺀다 */
+const NOGO = /만경대|염초봉|인수봉|노적봉|보현봉|장군봉|사자봉/;
+let DEST = null;
+function dests() {
+  if (DEST) return DEST; const N = getNet(), o = new Map();
+  const add = (n, x, y) => { n = n.replace(/^북한산\(|\)$/g, ''); if (o.has(n) || NOGO.test(n)) return; const s = N.snap(x, y, 30); if (s && (N.ok[s.e] || N.f[s.e] > 0)) o.set(n, { n, x: s.x, y: s.y }); };
+  for (const l of D.lab) if (l[4] === 'p' && !/^[A-Z]/.test(l[0])) add(l[0], X(l[2]), Y(l[1]));
+  for (const c of D.courses) for (const p of c.pts) if (p[2] === 'k' || /(문|바위|고개|하루재)$/.test(p[1]) && !/철망/.test(p[1])) add(p[1], X(c.lon[p[0]]), Y(c.lat[p[0]]));
+  return DEST = [...o.values()];
+}
+const homeName = () => { const or = orig ? orig.route : route, s = track[0]; return Math.hypot(or.x[0] - s[0], or.y[0] - s[1]) < 150 ? or.pts[0].name : '출발한 곳'; };
+/* 지금 위치 → 봉우리 → 출발점 */
+function viaWay(d, pl, home) {
+  const N = getNet(), a = N.find([me.x, me.y], [d.x, d.y]), b = a && N.find([d.x, d.y], [track[0][0], track[0][1]]); if (!b) return null;
+  const c = N.course([...a, ...b], D, [[d.n, d.x, d.y, 'k'], ...pl.filter(p => p[0] !== d.n)], home); c.name = `${d.n} 들렀다 돌아가기`; c.dest = d.n; c.mode = 'ob'; c.pts[0][1] = '길 바꾼 곳';
+  const r = new Route(c, D, false, D.K); let L = 0; for (let i = 1; i < a.length; i++) L += Math.hypot(a[i][0] - a[i - 1][0], a[i][1] - a[i - 1][1]);
+  const s = Math.min(r.L, L); c.summit = r.seg(s); return { c, r, s, bad: r.unknown.reduce((q, u) => q + r.s[u[1]] - r.s[u[0]], 0) };
+}
+const isLate = m => now() + m * 60e3 > new Date(now()).setHours(0, 0, 0, 0) + sunset(new Date(now())) * 60e3;
+function destList() {
+  const b = $('blist'), bp = basePace(), pl = places(), home = homeName(); $('bt').textContent = '어느 봉우리로 갈까요?'; b.textContent = ''; b.append(el('p', '', '가까운 순서예요. 시간은 들렀다가 출발점까지 돌아오는 것까지예요.'));
+  const all = dests().map(d => ({ ...d, d: Math.hypot(d.x - me.x, d.y - me.y) })).filter(d => d.d > 80).sort((p, q) => p.d - q.d), top = all.find(d => d.n === '백운대'); let list = all.slice(0, 14); if (top && !list.includes(top)) list.push(top);
+  const box = el('div'); b.append(box); const more = el('button', 'btn', '더 먼 곳 보기'); more.style.width = '100%'; more.onclick = () => { more.remove(); fill(all.filter(d => !list.includes(d)).slice(0, 20)); }; b.append(more);
+  const fill = arr => { let i = 0; const step = () => { if (i >= arr.length || !box.isConnected) return; const d = arr[i++], w = viaWay(d, pl, home); if (w) { const q = el('button', 'opt'), m = w.r.T * bp; q.append(el('b', '', d.n), el('span', '', `${kmt(w.s)} 앞 · ${hmt(w.r.at(w.r.t, w.s) * bp)} 뒤 도착`), el('span', '', `출발점까지 모두 ${kmt(w.r.L)} · ${hmt(m)}`)); if (isLate(m)) q.append(el('em', '', '해 지기 전에 못 돌아와요')); q.onclick = () => destOne(d, w); box.append(q); } setTimeout(step, 0); }; step(); };
+  fill(list); $('shb').firstElementChild.scrollTop = 0;
+}
+function destOne(d, w) {
+  const b = $('blist'), bp = basePace(), T = w.r.T * bp, g = w.r.at(w.r.t, w.s) * bp, up = w.r.at(w.r.up, w.s), ss = sunset(new Date(now())), at = m => clock(new Date(now() + m * 60e3)); $('bt').textContent = `${d.n}로 바꾸기`.replace(/([가-힣])로 바꾸기/, (m, ch) => { const j = (ch.charCodeAt(0) - 0xAC00) % 28; return ch + (j && j !== 8 ? '으로' : '로') + ' 바꾸기'; }); b.textContent = '';
+  cells(b, [[`${d.n} 도착`, at(g)], ['출발점 도착', at(T)], [`${d.n}까지`, `${km(w.s)}`], ['모두 합쳐', `${km(w.r.L)}`], ['걸리는 시간', hm(T)], ['앞으로 오르막', `${Math.round(w.r.up[w.r.n - 1] / 10) * 10}<i>m</i>`]], 'sum g2');
+  const left = ss - (() => { const e = new Date(now()); return e.getHours() * 60 + e.getMinutes(); })() - T;
+  b.append(left < 0 ? el('p', 'w', `일몰 ${mclock(ss)}보다 ${hmt(-left)} 늦게 돌아와요. 이 길은 권하지 않아요.`) : left < 60 ? el('p', 'w', `일몰 ${mclock(ss)}까지 여유가 ${hmt(left)}뿐이에요.`) : el('p', '', `일몰 ${mclock(ss)}까지 여유가 ${hmt(left)} 있어요.`));
+  if (left >= 0 && left < 60) b.lastChild.append(' 쉬는 시간까지 생각하면 빠듯해요.');
+  const v = w.r.pts.slice(1, -1).map(p => p.name); if (v.length) b.append(el('p', '', `지나는 곳: ${v.join(' → ')}`));
+  if (w.bad > 30) b.append(el('p', 'w', `이 앱의 코스에 없는 산길이 ${kmt(w.bad)} 있어요. 상태와 통제 여부를 몰라요.`));
+  const r = el('div', 'row'), x = el('button', 'btn go', '이 길로 가기'), y = el('button', 'btn', '다른 곳'); x.onclick = () => startBack(w.c); y.onclick = destList; r.append(x, y); b.append(r); $('shb').firstElementChild.scrollTop = 0;
+}
 const basePace = () => Math.max(0.6, Math.min(2, trk.pace() * (ret ? 1 : route.ratio)));
+/* 지금 바로 출발점으로 가면 걸리는 시간(분), 1분마다 다시 계산 */
+function homeMin() { const t = now(); if (homeMin.t == null || Math.abs(t - homeMin.t) > 60e3) { const N = getNet(), f = N.find([me.x, me.y], [track[0][0], track[0][1]]); homeMin.t = t; homeMin.v = f ? new Route(N.course(f, D, [], ''), D, false, D.K).T : 1e6; } return homeMin.v * trk.pace(); }
 function openBack() {
-  if (!me || !track.length) return toast('아직 내 위치를 찾는 중이에요'); const b = $('blist'), bp = basePace(), ss = sunset(new Date(now())); b.textContent = '';
+  if (!me || !track.length) return toast('아직 내 위치를 찾는 중이에요'); const b = $('blist'), bp = basePace(), ss = sunset(new Date(now())); $('bt').textContent = '길 바꾸기'; b.textContent = ''; b.append(el('h3', '', '출발점으로 돌아가기'));
   const ways = backWays();
   for (const w of ways) { const q = el('button', 'opt'), h = el('b', '', w.kind), m = w.r.T * bp, e = new Date(now() + m * 60e3), late = now() + m * 60e3 > new Date(now()).setHours(0, 0, 0, 0) + ss * 60e3; if (w.best) h.append(el('i', '', '추천'));
     q.append(h, el('span', '', `${kmt(w.r.L)} · ${hmt(m)} · ${clock(e)} 도착 · 오르막 ${Math.round(w.r.up[w.r.n - 1] / 10) * 10}m`));
@@ -283,11 +321,12 @@ function openBack() {
     if (late) q.append(el('em', '', `일몰 ${mclock(ss)}보다 늦어요.`));
     q.onclick = () => startBack(w.c); b.append(q); }
   if (ways[0].none) b.append(el('p', '', '150m 안에 이어지는 등산로를 찾지 못해서 온 길만 보여줘요.'));
+  b.append(el('h3', '', '계속 걷기')); { const q = el('button', 'opt'); q.append(el('b', '', '다른 봉우리로 가기'), el('span', '', '백운대처럼 새 목적지를 고르면 거기 들렀다가 출발점으로 돌아오는 길을 안내해요.')); q.onclick = destList; b.append(q); }
   if (ret) { const q = el('button', 'opt'); q.append(el('b', '', '원래 코스로 계속 걷기'), el('span', '', orig.route.c.name)); q.onclick = resumeCourse; b.append(q); }
   $('shb').hidden = false;
 }
 const guide = () => { trk.net = getNet(); route.turns ||= trk.net.junctions(route); };
-function applyRoute(r, t) { route = r; trk = t; guide(); stat.p = null; $('cname').textContent = ret ? '출발점으로 돌아가는 길' : route.c.name + (route.rev ? ' · 반대로' : ''); }
+function applyRoute(r, t) { route = r; trk = t; guide(); stat.p = null; $('cname').textContent = ret ? ret.name : route.c.name + (route.rev ? ' · 반대로' : ''); }
 function startBack(c) {
   const bp = basePace(); if (ret) { const e = part(trk); stat.ex = [stat.ex[0] + e[0], stat.ex[1] + e[1]]; } else orig = { route, trk };
   ret = c; { const r = new Route(c, D, false, D.K); applyRoute(r, new Tracker(r, { base: bp })); } duskSeen = 0; dusk = 0;
@@ -304,7 +343,7 @@ $('bret').onclick = openBack; $('bret2').onclick = openBack;
 function message() {
   const n = pointNo(me.lat, me.lon), old = now() - me.at > 120e3, L = [];
   if (sim) L.push('[시험 걷기의 가상 위치예요]');
-  L.push(going ? (ret ? '북한산에서 출발점으로 돌아가는 중이에요.' : `북한산 등산 중이에요. (${route.c.name})`) : '지금 북한산 앱에서 보내는 내 위치예요.');
+  L.push(going ? (ret ? ret.dest ? `북한산 등산 중이에요. ${ret.dest}에 들렀다가 출발점으로 돌아가요.` : '북한산에서 출발점으로 돌아가는 중이에요.' : `북한산 등산 중이에요. (${route.c.name})`) : '지금 북한산 앱에서 보내는 내 위치예요.');
   L.push(`${old ? '마지막 위치' : '위치'} (${clock(new Date(me.at))}, 오차 약 ${Math.round(me.acc)}m)`, `https://map.kakao.com/link/map/${encodeURIComponent('내위치')},${me.lat.toFixed(6)},${me.lon.toFixed(6)}`);
   if (n) L.push(`국가지점번호 ${n.t}`);
   if (going && trk.joined && !trk.done) { const f = trk.info(); L.push(`남은 거리 ${kmt(f.left)}, 도착 예상 ${clock(new Date(now() + f.min * 60e3))}`); }

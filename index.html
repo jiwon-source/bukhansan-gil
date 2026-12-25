@@ -74,6 +74,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--me);outline-off
 .kv{padding:12px 0;border-bottom:1px solid var(--line)}.kv small{display:block;color:var(--sub);font-size:13px;font-weight:600}.kv b{font-size:21px;font-variant-numeric:tabular-nums;user-select:text;-webkit-user-select:text}
 .call{display:block;text-align:center;background:var(--warn);color:#fff;text-decoration:none;font-weight:800;font-size:19px;border-radius:14px;padding:14px;margin:6px 0}
 .call.s{background:#e8ece0;color:var(--ink);font-size:16px;padding:12px}
+.sheet p.w{color:var(--warn);font-weight:700}
 .sheet p,.sheet li{font-size:15px;margin:8px 0}.sheet ul{padding-left:20px;margin:6px 0}
 #lock{position:fixed;inset:0;z-index:9;background:#e4e8da;display:grid;place-items:center;padding:24px}
 #lock form{width:100%;max-width:340px}#lock h1{font-size:28px;margin:0 0 6px}#lock p{margin:0 0 18px;color:var(--sub)}
@@ -122,16 +123,16 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--me);outline-off
     <div id="next"></div><div id="note"></div>
     <canvas id="prof" aria-label="고도 그래프"></canvas>
     <div class="row" id="r0"><button class="btn go" id="bgo">출발</button><button class="btn" id="brev">반대로</button><button class="btn" id="bsim">시험 걷기</button></div>
-    <div class="row" id="r1" hidden><button class="btn sw" id="bswap" hidden></button><button class="btn" id="bret">돌아가기</button><button class="btn" id="bwake">화면 켜 두기</button><button class="btn" id="bend">끝내기</button></div>
+    <div class="row" id="r1" hidden><button class="btn sw" id="bswap" hidden></button><button class="btn" id="bret">길 바꾸기</button><button class="btn" id="bwake">화면 켜 두기</button><button class="btn" id="bend">끝내기</button></div>
   </div>
 </div>
 <div class="sheet" id="shc" hidden><div role="dialog" aria-label="코스 고르기"><header><h2>코스 고르기</h2><button class="x" data-x>닫기</button></header><div id="clist"></div>
-  <h3>알아 두기</h3><ul><li>점선으로 그린 코스는 위치가 추정이에요. 실제 길과 다를 수 있으니 현장 표지판을 먼저 따르세요.</li><li>예상 시간은 겨울 산행 기준 계산값이에요. 15분쯤 걸으면 쉬는 시간까지 포함한 내 속도에 맞춰 바뀌어요.</li><li>화면이 꺼지면 위치 확인, 길 기록, 이탈 알림과 하산 경고가 모두 멈춰요. 다시 켜면 이어지고, 빠진 거리는 코스 길이로 채워요.</li><li>갈림길 300m 앞부터 갈 방향이 나오고, 헷갈리기 쉬운 곳은 60m 앞에서 소리로 알려요. 지도의 빨간 × 표시는 가지 말아야 할 길이에요. 오픈스트리트맵에 없는 샛길은 안내하지 못해요.</li><li>코스를 벗어나면 「돌아가기」에서 출발점까지 온 길을 되짚거나 다른 등산로로 가는 길을 고를 수 있어요. 보라색 점선은 이 앱의 코스에 없는 산길이에요.</li><li>산행 기록은 이 기기에만 저장돼요. 앱을 지우면 기록도 사라지니 중요한 산행은 GPX 파일로 내보내 두세요.</li><li>국립공원의 통제와 입산 시간은 이 앱에 안 나와요. 출발 전에 공단 안내를 확인하세요.</li><li>길 찾기는 YAMAP 같은 전문 앱을 주로 쓰고, 이 앱은 보조로 쓰세요.</li></ul><p id="offst"></p></div></div>
+  <h3>알아 두기</h3><ul><li>점선으로 그린 코스는 위치가 추정이에요. 실제 길과 다를 수 있으니 현장 표지판을 먼저 따르세요.</li><li>예상 시간은 겨울 산행 기준 계산값이에요. 15분쯤 걸으면 쉬는 시간까지 포함한 내 속도에 맞춰 바뀌어요.</li><li>화면이 꺼지면 위치 확인, 길 기록, 이탈 알림과 하산 경고가 모두 멈춰요. 다시 켜면 이어지고, 빠진 거리는 코스 길이로 채워요.</li><li>갈림길 300m 앞부터 갈 방향이 나오고, 헷갈리기 쉬운 곳은 60m 앞에서 소리로 알려요. 지도의 빨간 × 표시는 가지 말아야 할 길이에요. 오픈스트리트맵에 없는 샛길은 안내하지 못해요.</li><li>산행 중에 「길 바꾸기」를 누르면 출발점으로 돌아가거나, 다른 봉우리에 들렀다가 출발점까지 돌아오는 길을 고를 수 있어요. 보라색 점선은 이 앱의 코스에 없는 산길이에요.</li><li>산행 기록은 이 기기에만 저장돼요. 앱을 지우면 기록도 사라지니 중요한 산행은 GPX 파일로 내보내 두세요.</li><li>국립공원의 통제와 입산 시간은 이 앱에 안 나와요. 출발 전에 공단 안내를 확인하세요.</li><li>길 찾기는 YAMAP 같은 전문 앱을 주로 쓰고, 이 앱은 보조로 쓰세요.</li></ul><p id="offst"></p></div></div>
 <div class="sheet" id="shs" hidden><div role="dialog" aria-label="긴급 신고"><header><h2>긴급 신고</h2><button class="x" data-x>닫기</button></header>
   <a class="call" href="tel:119">119에 전화</a><div id="sosb"></div><div id="phones"></div></div></div>
 <div class="sheet" id="shl" hidden><div role="dialog" aria-label="산행 기록"><header><h2 id="lt">산행 기록</h2><button class="x" data-x>닫기</button></header><div id="lb"></div></div></div>
 <div class="sheet" id="shw" hidden><div role="dialog" aria-label="내 위치 보내기"><header><h2>내 위치 보내기</h2><button class="x" data-x>닫기</button></header><p id="wp">아래 글을 보내요. 받는 사람은 다음 화면에서 골라요.</p><div id="msg"></div><div class="row"><button class="btn go" id="wshare">카톡·문자로 보내기</button><button class="btn" id="wcopy">글 복사</button></div><p id="wn"></p></div></div>
-<div class="sheet" id="shb" hidden><div role="dialog" aria-label="돌아가기"><header><h2>출발점으로 돌아가기</h2><button class="x" data-x>닫기</button></header><div id="blist"></div><p>통제나 공사 여부는 앱이 몰라요. 표지판이나 출입 금지 줄이 있으면 들어가지 말고 온 길로 돌아가세요.</p></div></div>
+<div class="sheet" id="shb" hidden><div role="dialog" aria-label="길 바꾸기"><header><h2 id="bt">길 바꾸기</h2><button class="x" data-x>닫기</button></header><div id="blist"></div><p>통제나 공사 여부는 앱이 몰라요. 표지판이나 출입 금지 줄이 있으면 들어가지 말고 온 길로 돌아가세요.</p></div></div>
 <div class="sheet" id="shm" hidden><div role="dialog" aria-label="시험 걷기"><header><h2>시험 걷기</h2><button class="x" data-x>닫기</button></header><p>가상 위치로 코스를 걸어요. 중간에 일부러 코스를 벗어나 봐요.</p><div class="row"><button class="btn" id="m1">오전 9시 출발</button><button class="btn" id="m2">늦게 출발해서 하산 경고 보기</button></div></div></div>
 <div class="sheet" id="shq" hidden><div role="dialog"><header><h2 id="qt"></h2></header><p id="qp"></p><div class="row"><button class="btn" id="qn">취소</button><button class="btn go" id="qy"></button></div></div></div>
 <div id="lock" hidden><form id="lf"><h1>북한산 길</h1><p>이 기기에서 처음 한 번만 비밀번호를 넣어요.</p><input id="lp" type="text" inputmode="numeric" autocomplete="off" aria-label="비밀번호" placeholder="숫자 12자리"><button class="btn go">열기</button><div id="lerr" role="alert"></div></form></div>
