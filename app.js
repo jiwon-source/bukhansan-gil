@@ -411,7 +411,8 @@ $('brev').onclick = () => setCourse(route.c.id, !route.rev);
 const pickSim = () => { $('shm').hidden = false; }; $('bsim').onclick = pickSim; for (const [b, l] of [['m1', false], ['m2', true]]) $(b).onclick = () => { $('shm').hidden = true; simulate(l); }; $('bend').onclick = () => trk && (trk.done || sim) ? finish() : ask('산행을 끝낼까요?', '걸은 길과 시간은 산행 기록에 저장돼요.', '끝내기', finish, true);
 $('bwake').onclick = () => setWake(!wantWake); $('bswap').onclick = () => { trk.swap(); ui(); profile(); draw(); save(); };
 $('bfit').onclick = fit; $('bme').onclick = () => { follow = true; if (!going) { compass(); startWatch(); } if (me) { V.k = Math.max(V.k, 0.3); center(); if (me.x < 0 || me.y < 0 || me.x > MW || me.y > MH) toast('지금 위치는 이 지도 밖이에요'); } ui(); draw(); };
-$('pick').onclick = () => { if (going) return toast('산행을 끝내면 코스를 바꿀 수 있어요'); $('shc').hidden = false; };
+$('bcmp').onclick = e => { if (!navigator.onLine) { e.preventDefault(); $('bcmp').lastChild.textContent = '지금은 인터넷이 없어서 열 수 없어요'; } };
+$('pick').onclick = () => { if (going) return toast('산행을 끝내면 코스를 바꿀 수 있어요'); $('bcmp').lastChild.textContent = '인터넷이 있어야 열려요'; $('shc').hidden = false; };
 for (const s of document.querySelectorAll('.sheet')) if (s.id !== 'shq') s.addEventListener('click', e => { if (e.target === s || e.target.hasAttribute('data-x')) s.hidden = true; });
 $('bsos').onclick = () => {
   const b = $('sosb'), p = me && pointNo(me.lat, me.lon), kv = (k, v) => { const d = document.createElement('div'); d.className = 'kv'; d.innerHTML = '<small></small><b></b>'; d.children[0].textContent = k; d.children[1].textContent = v; b.append(d); }; b.textContent = '';
@@ -421,6 +422,7 @@ $('bsos').onclick = () => {
 for (const p of D.phones) { const a = document.createElement('a'); a.className = 'call s'; a.href = 'tel:' + p.t; a.textContent = `${p.n} ${p.t}`; $('phones').append(a); }
 /* 코스 목록 */
 { const by = {}; for (const c of D.courses) (by[c.area] ||= []).push(c);
+  $('bcmp').href = D.cmp;
   for (const [a, l] of Object.entries(by)) { const h = document.createElement('h3'); h.textContent = a; $('clist').append(h);
     for (const c of l) { const r = new Route(c, D, false, D.K), b = document.createElement('button'); b.className = 'c'; b.innerHTML = '<b></b><span></span>'; b.children[0].textContent = c.off ? `${c.name}: ${c.off.txt.replace(/~/g, ' → ')}` : c.name; b.children[1].textContent = `${kmt(r.L)} · ${hmt(r.T)} · 오르막 ${Math.round(r.up[r.n - 1] / 10) * 10}m${c.off ? ` · 공단 발표 편도 ${c.off.km}km ${hmt(c.off.min)} · 코스 선은 추정${c.off.note ? ` · ${c.off.note}` : ''}` : c.u.length ? ' · 일부 구간 위치 부정확' : ''}`; b.onclick = () => { setCourse(c.id, false); $('shc').hidden = true; }; $('clist').append(b); } } }
 

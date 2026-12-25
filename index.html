@@ -74,6 +74,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--me);outline-off
 .kv{padding:12px 0;border-bottom:1px solid var(--line)}.kv small{display:block;color:var(--sub);font-size:13px;font-weight:600}.kv b{font-size:21px;font-variant-numeric:tabular-nums;user-select:text;-webkit-user-select:text}
 .call{display:block;text-align:center;background:var(--warn);color:#fff;text-decoration:none;font-weight:800;font-size:19px;border-radius:14px;padding:14px;margin:6px 0}
 .call.s{background:#e8ece0;color:var(--ink);font-size:16px;padding:12px}
+.lk{display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;color:var(--go);margin:4px 0 6px;min-height:56px}.lk small{font-weight:400;font-size:13px;color:var(--sub)}
 .sheet p.w{color:var(--warn);font-weight:700}
 .sheet p,.sheet li{font-size:15px;margin:8px 0}.sheet ul{padding-left:20px;margin:6px 0}
 #lock{position:fixed;inset:0;z-index:9;background:#e4e8da;display:grid;place-items:center;padding:24px}
@@ -126,7 +127,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--me);outline-off
     <div class="row" id="r1" hidden><button class="btn sw" id="bswap" hidden></button><button class="btn" id="bret">길 바꾸기</button><button class="btn" id="bwake">화면 켜 두기</button><button class="btn" id="bend">끝내기</button></div>
   </div>
 </div>
-<div class="sheet" id="shc" hidden><div role="dialog" aria-label="코스 고르기"><header><h2>코스 고르기</h2><button class="x" data-x>닫기</button></header><div id="clist"></div>
+<div class="sheet" id="shc" hidden><div role="dialog" aria-label="코스 고르기"><header><h2>코스 고르기</h2><button class="x" data-x>닫기</button></header><a class="btn lk" id="bcmp" target="_blank" rel="noopener"><span>코스 비교·3D 지도 보기</span><small>인터넷이 있어야 열려요</small></a><div id="clist"></div>
   <h3>알아 두기</h3><ul><li>점선으로 그린 코스는 위치가 추정이에요. 실제 길과 다를 수 있으니 현장 표지판을 먼저 따르세요.</li><li>예상 시간은 겨울 산행 기준 계산값이에요. 15분쯤 걸으면 쉬는 시간까지 포함한 내 속도에 맞춰 바뀌어요.</li><li>화면이 꺼지면 위치 확인, 길 기록, 이탈 알림과 하산 경고가 모두 멈춰요. 다시 켜면 이어지고, 빠진 거리는 코스 길이로 채워요.</li><li>갈림길 300m 앞부터 갈 방향이 나오고, 헷갈리기 쉬운 곳은 60m 앞에서 소리로 알려요. 지도의 빨간 × 표시는 가지 말아야 할 길이에요. 오픈스트리트맵에 없는 샛길은 안내하지 못해요.</li><li>산행 중에 「길 바꾸기」를 누르면 출발점으로 돌아가거나, 다른 봉우리에 들렀다가 출발점까지 돌아오는 길을 고를 수 있어요. 보라색 점선은 이 앱의 코스에 없는 산길이에요.</li><li>산행 기록은 이 기기에만 저장돼요. 앱을 지우면 기록도 사라지니 중요한 산행은 GPX 파일로 내보내 두세요.</li><li>국립공원의 통제와 입산 시간은 이 앱에 안 나와요. 출발 전에 공단 안내를 확인하세요.</li><li>길 찾기는 YAMAP 같은 전문 앱을 주로 쓰고, 이 앱은 보조로 쓰세요.</li></ul><p id="offst"></p></div></div>
 <div class="sheet" id="shs" hidden><div role="dialog" aria-label="긴급 신고"><header><h2>긴급 신고</h2><button class="x" data-x>닫기</button></header>
   <a class="call" href="tel:119">119에 전화</a><div id="sosb"></div><div id="phones"></div></div></div>
